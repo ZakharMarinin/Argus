@@ -1,0 +1,34 @@
+name: build
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - name: argus-collector
+            context: argus-backend
+          - name: argus-web
+            context: argus-frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          push: true
+          build-args: VERSION=${{ github.sha }}
+          tags: |
+              ghcr.io/zakharmarinin/${{ martix.name }}:latest
+              ghcr.io/zakharmarinin/${{ matrix.name }}:${{ github.sha }}

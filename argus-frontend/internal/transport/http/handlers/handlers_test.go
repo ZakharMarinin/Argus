@@ -611,3 +611,11 @@ func TestSidebarListsTroubledContainersFirst(t *testing.T) {
 		t.Error("backend order within the group was not kept")
 	}
 }
+
+func TestSummaryTilesCarryTheirWidth(t *testing.T) {
+	body := get(t, newServer(t, filledUseCase()), "/partials/summary").Body.String()
+
+	if !strings.Contains(body, `class="tiles" style="--tiles-chars:`) || !strings.Contains(body, `style="--tile-chars:`) {
+		t.Error("summary tiles lost the width hint, html/template may have filtered it")
+	}
+}

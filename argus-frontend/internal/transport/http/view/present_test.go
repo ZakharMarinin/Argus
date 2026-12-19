@@ -177,3 +177,14 @@ func TestPlannedOutagesStayOutOfDowntime(t *testing.T) {
 		t.Errorf("note = %q", note)
 	}
 }
+
+func TestTileFitSumsTileWidths(t *testing.T) {
+	h := Health{Tiles: []Tile{{Value: "4/4"}, {Value: "98.59%"}, {Value: "23 h 59 min"}}}
+
+	if got := string(h.TileFit()); got != "--tiles-chars:22;--tiles-count:3" {
+		t.Errorf("TileFit = %q, short values count as %d characters", got, minTileChars)
+	}
+	if got := string(h.Tiles[2].Fit()); got != "--tile-chars:11" {
+		t.Errorf("Fit = %q", got)
+	}
+}

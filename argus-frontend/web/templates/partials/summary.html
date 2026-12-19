@@ -34,9 +34,9 @@
     {{range .Bar}}<span class="healthbar__seg {{.Status.Class}}" style="{{styleWidth .Percent}}"></span>{{end}}
   </div>
 
-  <div class="tiles">
+  <div class="tiles" style="{{.TileFit}}">
     {{range .Tiles}}
-    <div class="tile {{.Status.Class}}">
+    <div class="tile {{.Status.Class}}" style="{{.Fit}}">
       <span class="tile__value">{{.Value}}</span>
       <span class="tile__label">{{.Label}}</span>
     </div>

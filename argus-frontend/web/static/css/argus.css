@@ -380,8 +380,9 @@ img { max-width: 100%; display: block; }
 .mood-legend__title { display: block; font-size: 12px; font-weight: 700; }
 .mood-legend__when { display: block; font-size: 11px; line-height: 1.35; color: var(--ink-soft); }
 .mood-strip__img { flex-shrink: 0; }
+.mood-strip > div { min-width: 0; }
 .mood-strip__title { display: block; font-size: 12.5px; font-weight: 700; }
-.mood-strip__sub { display: block; font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-faint); }
+.mood-strip__sub { display: block; font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-faint); overflow-wrap: anywhere; }
 
 .theme-toggle {
   margin-left: auto; width: 30px; height: 30px;
@@ -484,9 +485,12 @@ img { max-width: 100%; display: block; }
 .tile.is-warn .tile__value { color: var(--accent); }
 .tile.is-down .tile__value { color: var(--down); }
 .tile__label { display: block; font-size: 10.5px; color: var(--emphasis-fg-soft); margin-top: 2px; line-height: 1.25; }
-#summary { container-type: inline-size; }
-@container (max-width: 440px) {
-  #summary .tiles { grid-template-columns: minmax(0, 1fr); }
+#summary .tiles {
+  display: flex; flex-wrap: wrap;
+  --tiles-row: calc(var(--tiles-chars, 999) * 10.8px + var(--tiles-count, 3) * 26px + (var(--tiles-count, 3) - 1) * 10px);
+}
+#summary .tile {
+  flex: 1 1 max(calc(var(--tile-chars, 0) * 10.8px + 26px), calc((var(--tiles-row) - 100%) * 999));
 }
 
 /* --- 8. Status mascot ----------------------------------------------------------

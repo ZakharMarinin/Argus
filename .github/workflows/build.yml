@@ -33,7 +33,7 @@ jobs:
         with:
           context: ${{ matrix.context }}
           push: true
-          build-args: VERSION=${{ github.sha }}
+          build-args: VERSION=${{ steps.version.outputs.version }}
           tags: |
               ghcr.io/zakharmarinin/${{ matrix.name }}:latest
               ghcr.io/zakharmarinin/${{ matrix.name }}:${{ steps.version.outputs.version }}

@@ -204,3 +204,7 @@ type HostSnapshot struct {
 	Memory    *HostMetric `json:"memory"`
 	Disk      *HostMetric `json:"disk"`
 }
+
+type Settings struct {
+	FailureThreshold int `json:"failure_threshold"`
+}

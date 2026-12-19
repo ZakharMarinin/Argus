@@ -2,6 +2,7 @@ package app
 
 import (
 	"argus-collector/internal/config"
+	"argus-collector/internal/domain/entity"
 	"argus-collector/internal/storage"
 	"argus-collector/internal/transport/http/handlers"
 	"argus-collector/internal/transport/http/router"
@@ -141,7 +142,7 @@ func (c *Container) Handler(ctx context.Context) (*handlers.Handler, error) {
 			return nil, err
 		}
 
-		c.handlers = handlers.NewHandler(c.log, uc, sampler)
+		c.handlers = handlers.NewHandler(c.log, uc, sampler, entity.Settings{FailureThreshold: c.cfg.Prober.FailureThreshold})
 		router.Router(c.log, c.Router(), c.handlers)
 	}
 

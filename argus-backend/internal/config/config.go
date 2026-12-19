@@ -57,9 +57,10 @@ type Matcher struct {
 }
 
 type Rule struct {
-	Pattern   string `yaml:"pattern"`
-	Severity  string `yaml:"severity"`
-	Container string `yaml:"container"`
+	Pattern   string   `yaml:"pattern"`
+	Severity  string   `yaml:"severity"`
+	Container string   `yaml:"container"`
+	Exclude   []string `yaml:"exclude"`
 }
 
 type Server struct {

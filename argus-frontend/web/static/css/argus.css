@@ -484,6 +484,10 @@ img { max-width: 100%; display: block; }
 .tile.is-warn .tile__value { color: var(--accent); }
 .tile.is-down .tile__value { color: var(--down); }
 .tile__label { display: block; font-size: 10.5px; color: var(--emphasis-fg-soft); margin-top: 2px; line-height: 1.25; }
+#summary { container-type: inline-size; }
+@container (max-width: 440px) {
+  #summary .tiles { grid-template-columns: minmax(0, 1fr); }
+}
 
 /* --- 8. Status mascot ----------------------------------------------------------
    The only mascot on the page: its mood is the most alarming signal of all

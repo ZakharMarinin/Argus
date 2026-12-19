@@ -122,9 +122,10 @@ matcher:
     - pattern: "panic|FATAL"            # Go regexp
       severity: critical                # critical / error / warning / info / debug
       container: "*"                    # every watched container
+      exclude: ["noisy-app"]            # except these, by name
     - pattern: "(?i)connection refused"
       severity: error
-      container: "argus-db"             # or one container, by name
+      container: "argus-postgres"       # or one container, by name
 ```
 
 Only new lines are read: Argus doesn't rescan old logs on startup. If the log stream drops, the matcher reconnects and resumes from the last line it saw, so a reconnect neither repeats nor skips a line. A container that starts later is picked up as soon as Docker reports the `start`.

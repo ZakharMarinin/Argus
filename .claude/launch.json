@@ -1,0 +1,1 @@
+{"version":"0.0.1","configurations":[{"name":"ov-repro","runtimeExecutable":"python3","runtimeArgs":["-m","http.server","8792","--bind","127.0.0.1","--directory","/tmp/claude-1000/s/821403950377/scratchpad/ov"],"port":8792}]}

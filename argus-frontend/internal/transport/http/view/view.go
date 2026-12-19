@@ -9,6 +9,7 @@ package view
 import (
 	"fmt"
 	"html/template"
+	"unicode/utf8"
 )
 
 // Status is a target's state in dashboard terms. The value goes into a CSS class
@@ -177,6 +178,15 @@ type Health struct {
 	Mood       Mood
 	MoodStatus Status
 	Reason     string
+}
+
+func (h Health) TileFit() template.CSS {
+	widest := 0
+	for _, t := range h.Tiles {
+		widest = max(widest, utf8.RuneCountInString(t.Value))
+	}
+
+	return template.CSS(fmt.Sprintf("--tile-chars:%d;--tile-count:%d", widest, len(h.Tiles))) //nolint:gosec // G203: two integers
 }
 
 // Tone turns State into a data-health value for the page's background tint.

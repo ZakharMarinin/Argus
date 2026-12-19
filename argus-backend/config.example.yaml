@@ -22,9 +22,10 @@ matcher:
     - pattern: "panic|FATAL"
       severity: critical
       container: "*"
+      # exclude: ["noisy-app"]
     - pattern: "(?i)connection refused"
       severity: error
-      container: "argus-db"
+      container: "argus-postgres"
 host:
   interval: 15s
   disk_path: /

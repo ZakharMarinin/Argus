@@ -122,8 +122,7 @@ func (h *Handler) pageError(w http.ResponseWriter, r *http.Request, err error) {
 	}
 
 	h.log.Warn("data not ready yet", "path", r.URL.Path, "err", err)
-	w.WriteHeader(http.StatusServiceUnavailable)
-	h.page(w, "waiting", h.present.WaitingLayout())
+	h.page(w, http.StatusServiceUnavailable, "waiting", h.present.WaitingLayout())
 }
 
 // partialError responds to an error inside a partial.
@@ -144,8 +143,8 @@ func (h *Handler) partialError(w http.ResponseWriter, r *http.Request, err error
 	w.WriteHeader(http.StatusInternalServerError)
 }
 
-func (h *Handler) page(w http.ResponseWriter, name string, data view.Layout) {
-	err := h.tpl.Page(w, name, data)
+func (h *Handler) page(w http.ResponseWriter, status int, name string, data view.Layout) {
+	err := h.tpl.Page(w, status, name, data)
 	if err != nil {
 		h.log.Error("page render", "page", name, "err", err)
 	}

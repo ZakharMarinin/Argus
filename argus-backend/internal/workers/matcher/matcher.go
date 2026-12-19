@@ -10,6 +10,7 @@ import (
 	"io"
 	"log/slog"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -48,6 +49,11 @@ type rule struct {
 	re        *regexp.Regexp
 	severity  entity.Severity
 	container string
+	exclude   []string
+}
+
+func (r rule) appliesTo(source string) bool {
+	return (r.container == "*" || r.container == source) && !slices.Contains(r.exclude, source)
 }
 
 func NewMatcher(cfg *config.Config, log *slog.Logger, uc UseCase, client DockerClient, starts <-chan string) (*Matcher, error) {
@@ -77,7 +83,7 @@ func compileRules(cfg []config.Rule) ([]rule, error) {
 		if err != nil {
 			return nil, fmt.Errorf("rule %q: %w", r.Pattern, err)
 		}
-		rules = append(rules, rule{re: re, severity: sev, container: r.Container})
+		rules = append(rules, rule{re: re, severity: sev, container: r.Container, exclude: r.Exclude})
 	}
 
 	return rules, nil
@@ -134,7 +140,7 @@ func (m *Matcher) follow(ctx context.Context, source string, id uuid.UUID, since
 		last = t
 
 		for _, rule := range m.rules {
-			if rule.container != "*" && rule.container != source {
+			if !rule.appliesTo(source) {
 				continue
 			}
 			if rule.re.MatchString(msg) {

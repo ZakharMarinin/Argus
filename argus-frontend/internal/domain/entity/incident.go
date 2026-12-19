@@ -47,8 +47,9 @@ type Incident struct {
 	LastKnownAt time.Time
 
 	// Cause is what started the outage: die, oom, kill, probe failed.
-	Cause string
-	Crash bool
+	Cause   string
+	Crash   bool
+	Planned bool
 
 	State IncidentState
 }
@@ -89,4 +90,10 @@ type IncidentStats struct {
 	// Unclosed is how many intervals have no recovery record. It counts the
 	// gap in the data and is shown next to the total.
 	Unclosed int
+
+	Planned int
+}
+
+func (s IncidentStats) Measured() int {
+	return s.Count - s.Unclosed - s.Planned
 }

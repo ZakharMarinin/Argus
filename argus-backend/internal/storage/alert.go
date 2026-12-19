@@ -34,7 +34,7 @@ func (ar *AlertRepository) CreateAlert(ctx context.Context, alert *entity.Alert)
 		if errors.As(err, &pgErr) && pgErr.Code == "23503" {
 			return nil, fmt.Errorf("%s: %w", op, entity.ErrNotFound)
 		}
-		
+
 		return nil, fmt.Errorf("%s: %w", op, err)
 	}
 

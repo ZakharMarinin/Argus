@@ -344,6 +344,25 @@ func (c *Client) Host(ctx context.Context) (entity.Host, error) {
 	}, nil
 }
 
+type settingsDTO struct {
+	FailureThreshold int `json:"failure_threshold"`
+}
+
+func (c *Client) FailureThreshold(ctx context.Context) (int, error) {
+	var dto settingsDTO
+
+	err := c.getJSON(ctx, "/v1/api/settings", nil, &dto)
+	if errors.Is(err, ErrNotFound) {
+		return 1, nil
+	}
+
+	if err != nil {
+		return 0, err
+	}
+
+	return max(dto.FailureThreshold, 1), nil
+}
+
 func (c *Client) CreateTarget(ctx context.Context, t entity.Target) error {
 	const path = "/v1/api/targets"
 

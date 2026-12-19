@@ -1,9 +1,11 @@
 package watcher
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"log/slog"
+	"strings"
 	"sync"
 	"testing"
 	"testing/synctest"
@@ -497,7 +499,7 @@ func TestRegisterFromLabels(t *testing.T) {
 			m := mocks.NewMockStorage(t)
 			tc.expect(m)
 
-			err := (&Watcher{uc: m}).registerFromLabels(t.Context(), "web", tc.labels)
+			err := (&Watcher{uc: m, log: slog.New(slog.DiscardHandler)}).registerFromLabels(t.Context(), "web", tc.labels)
 			if tc.wantErr {
 				require.ErrorIs(t, err, assert.AnError)
 
@@ -507,6 +509,24 @@ func TestRegisterFromLabels(t *testing.T) {
 			require.NoError(t, err)
 		})
 	}
+}
+
+func TestUnknownArgusLabelsAreLogged(t *testing.T) {
+	t.Parallel()
+
+	var buf bytes.Buffer
+
+	w := &Watcher{log: slog.New(slog.NewTextHandler(&buf, nil))}
+	w.warnUnknownLabels("web", map[string]string{
+		"argus.moitor":     "true",
+		labelMonitor:       "true",
+		labelProbeURL:      "http://web/health",
+		"com.example.team": "infra",
+	})
+
+	out := buf.String()
+	assert.Contains(t, out, "label=argus.moitor")
+	assert.Equal(t, 1, strings.Count(out, "unknown argus label"))
 }
 
 func TestRunWatcher(t *testing.T) {

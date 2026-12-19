@@ -19,19 +19,41 @@ func (uc *UseCase) TargetStatus(ctx context.Context) ([]entity.TargetSummary, er
 		return nil, notReady(err)
 	}
 
+	threshold, err := uc.backend.FailureThreshold(ctx)
+	if err != nil {
+		return nil, notReady(err)
+	}
+
 	out := make([]entity.TargetSummary, 0, len(targets))
+	stops := make(map[string][]stopWindow)
 
 	for _, t := range targets {
-		summary := summaryOf(t)
-
-		switch t.Kind {
-		case entity.KindProbe:
-			summary.Probe, summary.Outages24h, err = uc.probeStats(ctx, t.ID)
-		case entity.KindContainer:
-			summary.Container, summary.Outages24h, err = uc.containerStats(ctx, t.ID)
-		case entity.KindHost:
+		if t.Kind != entity.KindContainer {
+			continue
 		}
 
+		summary := summaryOf(t)
+
+		var found []entity.Incident
+
+		summary.Container, found, err = uc.containerStats(ctx, t.ID)
+		if err != nil {
+			return nil, err
+		}
+
+		summary.Outages24h = incidentStats(withinWindow(found, time.Now().Add(-incidentWindow)))
+		stops[t.Label] = plannedStops(found)
+		out = append(out, summary)
+	}
+
+	for _, t := range targets {
+		if t.Kind != entity.KindProbe {
+			continue
+		}
+
+		summary := summaryOf(t)
+
+		summary.Probe, summary.Outages24h, err = uc.probeStats(ctx, t.ID, threshold, stops[t.Label])
 		if err != nil {
 			return nil, err
 		}
@@ -66,7 +88,7 @@ func summaryOf(t entity.Target) entity.TargetSummary {
 // Вторым значением возвращает сводку интервалов простоя за 24 часа: те же
 // probeIncidents и withinWindow, что у Incidents, поэтому сводка на главной и
 // страница Outages сходятся на одних данных без лишних запросов к бэкенду.
-func (uc *UseCase) probeStats(ctx context.Context, targetID string) (*entity.ProbeStats, entity.IncidentStats, error) {
+func (uc *UseCase) probeStats(ctx context.Context, targetID string, threshold int, stops []stopWindow) (*entity.ProbeStats, entity.IncidentStats, error) {
 	probes, err := uc.backend.Probes(ctx, targetID)
 	if err != nil {
 		return nil, entity.IncidentStats{}, notReady(err)
@@ -90,6 +112,9 @@ func (uc *UseCase) probeStats(ctx context.Context, targetID string) (*entity.Pro
 		}
 
 		last24h = append(last24h, p)
+	}
+
+	for _, p := range withoutPlanned(last24h, stops) {
 		stats.Checks24h++
 
 		if p.Success {
@@ -110,7 +135,12 @@ func (uc *UseCase) probeStats(ctx context.Context, targetID string) (*entity.Pro
 
 	stats.Recent = last24h
 
-	return stats, incidentStats(withinWindow(probeIncidents(entity.Target{}, probes), dayAgo)), nil
+	incidents := withinWindow(probeIncidents(entity.Target{}, probes, threshold), dayAgo)
+	for i := range incidents {
+		incidents[i] = markPlanned(incidents[i], stops)
+	}
+
+	return stats, incidentStats(incidents), nil
 }
 
 const crashWindow = 15 * time.Minute
@@ -119,15 +149,13 @@ const crashWindow = 15 * time.Minute
 //
 // Вторым значением, как и probeStats, возвращает сводку интервалов простоя за
 // 24 часа по тем же правилам, что у Incidents.
-func (uc *UseCase) containerStats(ctx context.Context, targetID string) (*entity.ContainerStats, entity.IncidentStats, error) {
+func (uc *UseCase) containerStats(ctx context.Context, targetID string) (*entity.ContainerStats, []entity.Incident, error) {
 	events, err := uc.backend.Events(ctx, targetID)
 	if err != nil {
-		return nil, entity.IncidentStats{}, notReady(err)
+		return nil, nil, notReady(err)
 	}
 
-	outages := incidentStats(withinWindow(containerIncidents(entity.Target{}, events), time.Now().Add(-incidentWindow)))
-
-	return containerStatsFromEvents(events), outages, nil
+	return containerStatsFromEvents(events), containerIncidents(entity.Target{}, events), nil
 }
 
 func containerStatsFromEvents(events []entity.ContainerEvent) *entity.ContainerStats {

@@ -12,6 +12,11 @@ import (
 // incidentWindow is the period over which the dashboard shows incidents.
 const incidentWindow = 24 * time.Hour
 
+const (
+	plannedStopGrace    = 30 * time.Second
+	plannedRestartSlack = time.Minute
+)
+
 // opensDowntime reports whether an event starts a container outage.
 // "restart" isn't included: it closes an outage, it doesn't open one.
 func opensDowntime(event string) bool {
@@ -56,17 +61,46 @@ func (uc *UseCase) Incidents(ctx context.Context) ([]entity.Incident, entity.Inc
 		return nil, entity.IncidentStats{}, notReady(err)
 	}
 
+	threshold, err := uc.backend.FailureThreshold(ctx)
+	if err != nil {
+		return nil, entity.IncidentStats{}, notReady(err)
+	}
+
 	since := time.Now().Add(-incidentWindow)
 
-	var out []entity.Incident
+	var (
+		out    []entity.Incident
+		probes []entity.Incident
+	)
+
+	stops := make(map[string][]stopWindow)
 
 	for _, t := range targets {
-		found, err := uc.incidentsFor(ctx, t)
-		if err != nil {
-			return nil, entity.IncidentStats{}, err
-		}
+		switch t.Kind {
+		case entity.KindProbe:
+			history, err := uc.backend.Probes(ctx, t.ID)
+			if err != nil {
+				return nil, entity.IncidentStats{}, notReady(err)
+			}
 
-		out = append(out, withinWindow(found, since)...)
+			probes = append(probes, withinWindow(probeIncidents(t, history, threshold), since)...)
+
+		case entity.KindContainer:
+			events, err := uc.backend.Events(ctx, t.ID)
+			if err != nil {
+				return nil, entity.IncidentStats{}, notReady(err)
+			}
+
+			found := containerIncidents(t, events)
+			out = append(out, withinWindow(found, since)...)
+			stops[t.Label] = plannedStops(found)
+
+		case entity.KindHost:
+		}
+	}
+
+	for _, i := range probes {
+		out = append(out, markPlanned(i, stops[i.TargetLabel]))
 	}
 
 	sort.Slice(out, func(i, j int) bool { return out[i].StartedAt.After(out[j].StartedAt) })
@@ -74,41 +108,13 @@ func (uc *UseCase) Incidents(ctx context.Context) ([]entity.Incident, entity.Inc
 	return out, incidentStats(out), nil
 }
 
-func (uc *UseCase) incidentsFor(ctx context.Context, t entity.Target) ([]entity.Incident, error) {
-	switch t.Kind {
-	case entity.KindProbe:
-		probes, err := uc.backend.Probes(ctx, t.ID)
-		if err != nil {
-			return nil, notReady(err)
-		}
-
-		return probeIncidents(t, probes), nil
-
-	case entity.KindContainer:
-		events, err := uc.backend.Events(ctx, t.ID)
-		if err != nil {
-			return nil, notReady(err)
-		}
-
-		return containerIncidents(t, events), nil
-
-	case entity.KindHost:
-	}
-
-	return nil, nil
-}
-
-// probeIncidents builds intervals from runs of failed probes.
-//
-// A run is computed over the whole history, not the window: an interval that
-// started before midnight and closed in the morning must have its real start,
-// not one cut off at the period boundary.
-func probeIncidents(t entity.Target, probes []entity.ProbeOutcome) []entity.Incident {
+func probeIncidents(t entity.Target, probes []entity.ProbeOutcome, threshold int) []entity.Incident {
 	probes = sortedByTime(probes, func(p entity.ProbeOutcome) time.Time { return p.CheckedAt })
 
 	var (
-		out     []entity.Incident
-		current *entity.Incident
+		out      []entity.Incident
+		current  *entity.Incident
+		failures int
 	)
 
 	for _, p := range probes {
@@ -122,29 +128,99 @@ func probeIncidents(t entity.Target, probes []entity.ProbeOutcome) []entity.Inci
 					Cause:       "probe failed",
 					State:       entity.IncidentOpen,
 				}
+				failures = 0
 			}
 
+			failures++
 			current.LastKnownAt = p.CheckedAt
 
 			continue
 		}
 
-		if current != nil {
+		if current != nil && failures >= threshold {
 			endedAt := p.CheckedAt
 			current.EndedAt = &endedAt
 			current.State = entity.IncidentClosed
 			out = append(out, *current)
-			current = nil
 		}
+
+		current = nil
 	}
 
-	// A run that reaches the latest probe is ongoing: checks continue, and the
-	// duration is counted up to the latest failure, not up to "now".
-	if current != nil {
+	if current != nil && failures >= threshold {
 		out = append(out, *current)
 	}
 
 	return out
+}
+
+type stopWindow struct {
+	from time.Time
+	to   *time.Time
+}
+
+func plannedStops(incidents []entity.Incident) []stopWindow {
+	var out []stopWindow
+
+	for _, i := range incidents {
+		if i.Planned {
+			out = append(out, stopWindow{from: i.StartedAt, to: i.EndedAt})
+		}
+	}
+
+	return out
+}
+
+func (s stopWindow) covers(at time.Time) bool {
+	return !at.Before(s.from) && (s.to == nil || !at.After(s.to.Add(plannedRestartSlack)))
+}
+
+func inPlannedStop(at time.Time, stops []stopWindow) bool {
+	for _, s := range stops {
+		if s.covers(at) {
+			return true
+		}
+	}
+
+	return false
+}
+
+func withoutPlanned(probes []entity.ProbeOutcome, stops []stopWindow) []entity.ProbeOutcome {
+	if len(stops) == 0 {
+		return probes
+	}
+
+	probes = sortedByTime(probes, func(p entity.ProbeOutcome) time.Time { return p.CheckedAt })
+	out := make([]entity.ProbeOutcome, 0, len(probes))
+	planned := false
+
+	for i, p := range probes {
+		if p.Success {
+			planned = false
+			out = append(out, p)
+
+			continue
+		}
+
+		if i == 0 || probes[i-1].Success {
+			planned = inPlannedStop(p.CheckedAt, stops)
+		}
+
+		if !planned {
+			out = append(out, p)
+		}
+	}
+
+	return out
+}
+
+func markPlanned(i entity.Incident, stops []stopWindow) entity.Incident {
+	if inPlannedStop(i.StartedAt, stops) {
+		i.Planned = true
+		i.Cause = "planned restart"
+	}
+
+	return i
 }
 
 // containerIncidents builds intervals from Docker events.
@@ -170,6 +246,10 @@ func containerIncidents(t entity.Target, events []entity.ContainerEvent) []entit
 			if current != nil {
 				current.LastKnownAt = e.OccurredAt
 
+				if current.Cause == "kill" && e.Event == "die" && e.OccurredAt.Sub(current.StartedAt) <= plannedStopGrace {
+					current.Planned = true
+				}
+
 				continue
 			}
 
@@ -188,6 +268,10 @@ func containerIncidents(t entity.Target, events []entity.ContainerEvent) []entit
 			endedAt := e.OccurredAt
 			current.EndedAt = &endedAt
 			current.State = entity.IncidentClosed
+
+			if current.Planned {
+				current.Cause = "planned restart"
+			}
 			out = append(out, *current)
 			current = nil
 		}
@@ -280,6 +364,12 @@ func incidentStats(incidents []entity.Incident) entity.IncidentStats {
 	stats := entity.IncidentStats{Count: len(incidents)}
 
 	for _, i := range incidents {
+		if i.Planned {
+			stats.Planned++
+
+			continue
+		}
+
 		d, ok := i.Duration()
 		if !ok {
 			stats.Unclosed++

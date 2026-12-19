@@ -50,13 +50,14 @@ type HostReader interface {
 }
 
 type Handler struct {
-	log  *slog.Logger
-	uc   UseCase
-	host HostReader
+	log      *slog.Logger
+	uc       UseCase
+	host     HostReader
+	settings entity.Settings
 }
 
-func NewHandler(log *slog.Logger, uc UseCase, host HostReader) *Handler {
-	return &Handler{log: log, uc: uc, host: host}
+func NewHandler(log *slog.Logger, uc UseCase, host HostReader, settings entity.Settings) *Handler {
+	return &Handler{log: log, uc: uc, host: host, settings: settings}
 }
 
 func parsePagination(r *http.Request) (limit uint64, offset int) {

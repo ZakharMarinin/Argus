@@ -271,7 +271,17 @@ func (w *Watcher) createAlert(ctx context.Context, event *entity.ContainerEvent,
 	}
 }
 
+func (w *Watcher) warnUnknownLabels(name string, labels map[string]string) {
+	for key := range labels {
+		if strings.HasPrefix(key, "argus.") && key != labelMonitor && key != labelProbeURL {
+			w.log.Warn("unknown argus label ignored", "container", name, "label", key)
+		}
+	}
+}
+
 func (w *Watcher) registerFromLabels(ctx context.Context, name string, labels map[string]string) error {
+	w.warnUnknownLabels(name, labels)
+
 	if labels[labelMonitor] != "true" {
 		return nil
 	}

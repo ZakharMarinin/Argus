@@ -694,6 +694,26 @@ const docTemplate = `{
                 }
             }
         },
+        "/settings": {
+            "get": {
+                "description": "Settings the dashboard needs to derive the same state as the collector: failure_threshold is how many consecutive failed probes turn a target down",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "Collector settings",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/entity.Settings"
+                        }
+                    }
+                }
+            }
+        },
         "/targets": {
             "get": {
                 "description": "Returns targets filtered by type/status, or paged",
@@ -1070,6 +1090,14 @@ const docTemplate = `{
                 },
                 "target_id": {
                     "type": "string"
+                }
+            }
+        },
+        "entity.Settings": {
+            "type": "object",
+            "properties": {
+                "failure_threshold": {
+                    "type": "integer"
                 }
             }
         },

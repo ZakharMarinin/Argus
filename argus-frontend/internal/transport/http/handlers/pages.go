@@ -33,7 +33,7 @@ func (h *Handler) Overview(w http.ResponseWriter, r *http.Request) {
 
 	overview.Recent = h.present.Recent(recent)
 
-	h.page(w, "overview", h.layout(snap, "overview", "Overview",
+	h.page(w, http.StatusOK, "overview", h.layout(snap, "overview", "Overview",
 		h.present.OverviewSub(snap.targets), "/partials/summary", overview))
 }
 
@@ -74,7 +74,7 @@ func (h *Handler) History(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.page(w, "history", h.layout(snap, "history", "History",
+	h.page(w, http.StatusOK, "history", h.layout(snap, "history", "History",
 		h.present.AlertsSub(), "/partials/history/"+tab, page))
 }
 
@@ -145,13 +145,12 @@ func (h *Handler) Container(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.page(w, "container", h.layout(snap, "container:"+name, name,
+	h.page(w, http.StatusOK, "container", h.layout(snap, "container:"+name, name,
 		"container being watched · events written by collector",
 		"/partials/container/"+name+"/events", h.present.Detail(detail)))
 }
 
 func (h *Handler) notFound(w http.ResponseWriter, snap snapshot, name string) {
-	w.WriteHeader(http.StatusNotFound)
-	h.page(w, "waiting", h.layout(snap, "", "Nothing found", "check the container name",
-		"—", h.present.ContainerNotFound(name)))
+	h.page(w, http.StatusNotFound, "waiting", h.layout(snap, "", "Nothing found", "check the container name",
+		"", h.present.ContainerNotFound(name)))
 }

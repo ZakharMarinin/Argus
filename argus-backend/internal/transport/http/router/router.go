@@ -17,6 +17,7 @@ func Router(log *slog.Logger, r *chi.Mux, h *handlers.Handler) {
 		r.Use(middleware.New(log))
 		
 		r.Get("/host", h.GetHost)
+		r.Get("/settings", h.GetSettings)
 
 		r.Route("/targets", func(r chi.Router) {
 			r.Post("/", h.CreateTarget)

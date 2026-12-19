@@ -126,6 +126,35 @@ func TestMoodTakesWorstSignal(t *testing.T) {
 	}
 }
 
+func TestBadgeAgreesWithMascot(t *testing.T) {
+	p := view.Presenter{Now: func() time.Time { return testNow }}
+	up := []entity.TargetSummary{{ID: "a", Label: "api", Kind: entity.KindProbe, Status: entity.StatusUp}}
+	unknown := []entity.TargetSummary{{ID: "a", Label: "api", Kind: entity.KindProbe, Status: entity.StatusUnknown}}
+
+	cases := []struct {
+		name    string
+		targets []entity.TargetSummary
+		counts  entity.AlertCounts
+		logs    int
+		state   string
+	}{
+		{"all clean", up, entity.AlertCounts{}, 0, "OK"},
+		{"critical alert with targets up", up, entity.AlertCounts{Critical: 1}, 0, "DEGRADED"},
+		{"noisy logs with targets up", up, entity.AlertCounts{}, 6, "DEGRADED"},
+		{"warning alert with targets up", up, entity.AlertCounts{Warning: 1}, 0, "WATCH"},
+		{"unknown target outranks a happy mascot", unknown, entity.AlertCounts{}, 0, "WATCH"},
+	}
+
+	for _, c := range cases {
+		report := entity.LogMatchReport{Matches: make([]entity.LogMatch, c.logs)}
+		h := p.Overview(c.targets, c.counts, report).Health
+
+		if h.State != c.state {
+			t.Errorf("%s: badge %s (mascot %s), wanted %s", c.name, h.State, h.Mood.Key, c.state)
+		}
+	}
+}
+
 func TestContainersNeedingAttentionComeFirst(t *testing.T) {
 	p := view.Presenter{Now: func() time.Time { return testNow }}
 	targets := []entity.TargetSummary{

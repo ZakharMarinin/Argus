@@ -142,6 +142,31 @@ func TestNewMatcher(t *testing.T) {
 	}
 }
 
+func TestRuleAppliesTo(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name   string
+		rule   rule
+		source string
+		want   bool
+	}{
+		{name: "wildcard takes any container", rule: rule{container: "*"}, source: "api", want: true},
+		{name: "named rule takes its container", rule: rule{container: "db"}, source: "db", want: true},
+		{name: "named rule skips others", rule: rule{container: "db"}, source: "api", want: false},
+		{name: "exclude wins over wildcard", rule: rule{container: "*", exclude: []string{"noisy", "api"}}, source: "api", want: false},
+		{name: "exclude leaves the rest", rule: rule{container: "*", exclude: []string{"noisy"}}, source: "api", want: true},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			require.Equal(t, tc.want, tc.rule.appliesTo(tc.source))
+		})
+	}
+}
+
 func TestFollow(t *testing.T) {
 	t.Parallel()
 

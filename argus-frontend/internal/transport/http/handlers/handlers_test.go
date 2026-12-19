@@ -186,6 +186,15 @@ func TestNotReadyShowsWaitingPage(t *testing.T) {
 			if w.Code != http.StatusServiceUnavailable {
 				t.Errorf("response code %d, expected 503", w.Code)
 			}
+			if ct := w.Result().Header.Get("Content-Type"); !strings.HasPrefix(ct, "text/html") {
+				t.Errorf("Content-Type %q, the waiting screen must be served as HTML", ct)
+			}
+			if w.Result().Header.Get("Cache-Control") != "no-store" {
+				t.Error("the waiting screen must not be cached")
+			}
+			if strings.Contains(w.Body.String(), "hx-get —") {
+				t.Error("the waiting screen must not show an empty hx-get chip")
+			}
 			if !strings.Contains(w.Body.String(), "No data yet") {
 				t.Error("something other than the waiting screen was returned")
 			}

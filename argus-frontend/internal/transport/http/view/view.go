@@ -180,13 +180,23 @@ type Health struct {
 	Reason     string
 }
 
+const minTileChars = 5
+
+func (t Tile) chars() int {
+	return max(utf8.RuneCountInString(t.Value), minTileChars)
+}
+
+func (t Tile) Fit() template.CSS {
+	return template.CSS(fmt.Sprintf("--tile-chars:%d", t.chars())) //nolint:gosec // G203: an integer
+}
+
 func (h Health) TileFit() template.CSS {
-	widest := 0
+	total := 0
 	for _, t := range h.Tiles {
-		widest = max(widest, utf8.RuneCountInString(t.Value))
+		total += t.chars()
 	}
 
-	return template.CSS(fmt.Sprintf("--tile-chars:%d;--tile-count:%d", widest, len(h.Tiles))) //nolint:gosec // G203: two integers
+	return template.CSS(fmt.Sprintf("--tiles-chars:%d;--tiles-count:%d", total, len(h.Tiles))) //nolint:gosec // G203: two integers
 }
 
 // Tone turns State into a data-health value for the page's background tint.

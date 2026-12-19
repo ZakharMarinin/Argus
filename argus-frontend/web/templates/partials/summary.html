@@ -36,7 +36,7 @@
 
   <div class="tiles" style="{{.TileFit}}">
     {{range .Tiles}}
-    <div class="tile {{.Status.Class}}">
+    <div class="tile {{.Status.Class}}" style="{{.Fit}}">
       <span class="tile__value">{{.Value}}</span>
       <span class="tile__label">{{.Label}}</span>
     </div>

@@ -555,7 +555,7 @@ img { max-width: 100%; display: block; }
 /* The target block has two lines (name + address), and a dot centred on the
    block ended up opposite the gap between the lines. Move it to the middle of the name line. */
 .target-row__name { font-weight: 700; font-size: 14px; }
-.target-row__url { font-family: var(--font-mono); font-size: 12px; color: var(--ink-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.target-row__url { max-width: 100%; font-family: var(--font-mono); font-size: 12px; color: var(--ink-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Status tag. A solid fill in a saturated colour shouted louder than the data
    itself, so here it is a thin border, a muted backing and coloured text: the

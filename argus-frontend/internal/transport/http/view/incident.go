@@ -47,7 +47,7 @@ func (p Presenter) incidentRow(i entity.Incident) IncidentRow {
 	row := IncidentRow{
 		Name:     i.TargetLabel,
 		Kind:     alertType(i.Kind),
-		Status:   incidentStatus(i.State),
+		Status:   outageStatus(i),
 		Label:    incidentLabel(i.State),
 		Cause:    i.Cause,
 		Started:  p.timestamp(i.StartedAt),
@@ -59,6 +59,14 @@ func (p Presenter) incidentRow(i entity.Incident) IncidentRow {
 	}
 
 	return row
+}
+
+func outageStatus(i entity.Incident) Status {
+	if i.Planned && i.State == entity.IncidentClosed {
+		return StatusIdle
+	}
+
+	return incidentStatus(i.State)
 }
 
 // incidentStatus is the colour of a row.
@@ -128,6 +136,10 @@ func incidentNote(stats entity.IncidentStats) string {
 		note += fmt.Sprintf(" · %d without a recorded return", stats.Unclosed)
 	}
 
+	if stats.Planned > 0 {
+		note += fmt.Sprintf(" · %d planned, not counted in downtime", stats.Planned)
+	}
+
 	return note
 }
 
@@ -140,13 +152,13 @@ func (p Presenter) incidentStats(stats entity.IncidentStats) []MetaTile {
 		return nil
 	}
 
-	measured := stats.Count - stats.Unclosed
+	measured := stats.Measured()
 
 	// There are three tiles, to fit the existing meta-grid. Unclosed intervals
 	// don't get a tile of their own: the block caption covers them, otherwise
 	// a fourth tile would break the row for the sake of one number.
 	return []MetaTile{
-		{Label: "OUTAGES", Value: fmt.Sprintf("%d", stats.Count), Status: nonZero(stats.Count)},
+		{Label: "OUTAGES", Value: fmt.Sprintf("%d", stats.Count), Status: nonZero(stats.Count - stats.Planned)},
 		{Label: "MEASURED DOWNTIME", Value: measuredOrDash(stats.Total, measured),
 			Status: nonZero(int(stats.Total))},
 		{Label: "LONGEST", Value: measuredOrDash(stats.Longest, measured),

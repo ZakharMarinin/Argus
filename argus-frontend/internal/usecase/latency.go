@@ -22,6 +22,11 @@ func (uc *UseCase) LatencySeries(ctx context.Context) ([]entity.LatencyPoint, er
 
 	buckets := make([]hourBucket, 24)
 
+	stops, err := uc.probeStops(ctx, targets)
+	if err != nil {
+		return nil, err
+	}
+
 	for _, t := range targets {
 		if t.Kind != entity.KindProbe {
 			continue
@@ -32,7 +37,7 @@ func (uc *UseCase) LatencySeries(ctx context.Context) ([]entity.LatencyPoint, er
 			return nil, notReady(err)
 		}
 
-		fillBuckets(buckets, probes, dayAgo)
+		fillBuckets(buckets, withoutPlanned(probes, stops[t.Label]), dayAgo)
 	}
 
 	out := make([]entity.LatencyPoint, len(buckets))
@@ -54,6 +59,33 @@ func (uc *UseCase) LatencySeries(ctx context.Context) ([]entity.LatencyPoint, er
 	}
 
 	return out, nil
+}
+
+func (uc *UseCase) probeStops(ctx context.Context, targets []entity.Target) (map[string][]stopWindow, error) {
+	probed := make(map[string]bool)
+
+	for _, t := range targets {
+		if t.Kind == entity.KindProbe {
+			probed[t.Label] = true
+		}
+	}
+
+	stops := make(map[string][]stopWindow)
+
+	for _, t := range targets {
+		if t.Kind != entity.KindContainer || !probed[t.Label] {
+			continue
+		}
+
+		events, err := uc.backend.Events(ctx, t.ID)
+		if err != nil {
+			return nil, notReady(err)
+		}
+
+		stops[t.Label] = plannedStops(containerIncidents(t, events))
+	}
+
+	return stops, nil
 }
 
 // hourBucket accumulates one hour of the chart.

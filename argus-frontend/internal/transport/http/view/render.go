@@ -121,7 +121,7 @@ func (t *Templates) Static() (fs.FS, error) {
 func (t *Templates) IsLive() bool { return t.live }
 
 // Page renders a whole page.
-func (t *Templates) Page(w http.ResponseWriter, name string, data Layout) error {
+func (t *Templates) Page(w http.ResponseWriter, status int, name string, data Layout) error {
 	err := t.reloadIfLive()
 	if err != nil {
 		return err
@@ -131,7 +131,7 @@ func (t *Templates) Page(w http.ResponseWriter, name string, data Layout) error 
 		return fmt.Errorf("unknown page %q", name)
 	}
 
-	return render(w, set, "layout", data)
+	return render(w, status, set, "layout", data)
 }
 
 // Partial renders a single partial, the response to an hx-get.
@@ -141,7 +141,7 @@ func (t *Templates) Partial(w http.ResponseWriter, name string, data any) error 
 		return err
 	}
 
-	return render(w, t.partials, name, data)
+	return render(w, http.StatusOK, t.partials, name, data)
 }
 
 func (t *Templates) reloadIfLive() error {
@@ -154,17 +154,20 @@ func (t *Templates) reloadIfLive() error {
 
 // render writes the template to a buffer and only then to the ResponseWriter:
 // otherwise an error halfway through the template would leave half-sent HTML with status 200.
-func render(w http.ResponseWriter, set *template.Template, name string, data any) error {
+func render(w http.ResponseWriter, status int, set *template.Template, name string, data any) error {
 	var buf bytes.Buffer
 
 	err := set.ExecuteTemplate(&buf, name, data)
 	if err != nil {
+		http.Error(w, "internal error", http.StatusInternalServerError)
+
 		return fmt.Errorf("render %s: %w", name, err)
 	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	// Partials are refreshed by polling: caching by intermediate proxies only gets in the way.
 	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(status)
 
 	_, err = io.Copy(w, &buf)
 

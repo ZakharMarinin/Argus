@@ -67,6 +67,7 @@ type fakeBackend struct {
 	logMatches []logMatchJSON
 	old        bool
 	host       any
+	threshold  int
 }
 
 type logMatchJSON struct {
@@ -171,6 +172,14 @@ func (f fakeBackend) server(t *testing.T) *httptest.Server {
 			return
 		}
 		_ = json.NewEncoder(w).Encode(f.host)
+	})
+	mux.HandleFunc("/v1/api/settings", func(w http.ResponseWriter, r *http.Request) {
+		if f.threshold == 0 {
+			w.WriteHeader(http.StatusNotFound)
+
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]int{"failure_threshold": f.threshold})
 	})
 	mux.HandleFunc("/v1/api/probes", func(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(f.probes[r.URL.Query().Get("target_id")])

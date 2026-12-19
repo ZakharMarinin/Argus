@@ -80,6 +80,7 @@ func (p Presenter) Overview(targets []entity.TargetSummary, counts entity.AlertC
 	health := p.health(probes, containers, counts)
 	health.Mood, health.Reason = p.mood(targets, counts, len(logs.Matches))
 	health.MoodStatus = moodStatus(health.Mood.Key)
+	health.State = worseState(health.State, moodState(health.Mood.Key))
 
 	return Overview{
 		Health: health,
@@ -274,6 +275,7 @@ func totalOutages(probes, containers []entity.TargetSummary) entity.IncidentStat
 	for _, t := range append(append([]entity.TargetSummary{}, probes...), containers...) {
 		total.Count += t.Outages24h.Count
 		total.Unclosed += t.Outages24h.Unclosed
+		total.Planned += t.Outages24h.Planned
 		total.Total += t.Outages24h.Total
 		if t.Outages24h.Longest > total.Longest {
 			total.Longest = t.Outages24h.Longest
@@ -285,7 +287,7 @@ func totalOutages(probes, containers []entity.TargetSummary) entity.IncidentStat
 
 func downtimeStatus(outages entity.IncidentStats) Status {
 	switch {
-	case outages.Count > outages.Unclosed:
+	case outages.Measured() > 0:
 		return StatusDown
 	case outages.Unclosed > 0:
 		return StatusIdle
@@ -302,7 +304,7 @@ func downtimeStatus(outages entity.IncidentStats) Status {
 // один интервал не имеет конца. «0 min» — только когда проверки шли и простоя
 // в них не нашлось.
 func downtimeOrDash(outages entity.IncidentStats, observed bool) string {
-	if outages.Count == 0 {
+	if outages.Count == outages.Planned {
 		if !observed {
 			return "—"
 		}
@@ -310,7 +312,7 @@ func downtimeOrDash(outages entity.IncidentStats, observed bool) string {
 		return "0 min"
 	}
 
-	return measuredOrDash(outages.Total, outages.Count-outages.Unclosed)
+	return measuredOrDash(outages.Total, outages.Measured())
 }
 
 // downtimeLabel повторяет подпись страницы Outages и называет интервалы без
@@ -319,6 +321,10 @@ func downtimeLabel(outages entity.IncidentStats) string {
 	label := "measured downtime, 24h"
 	if outages.Unclosed > 0 {
 		label += fmt.Sprintf(" · %d unmeasured", outages.Unclosed)
+	}
+
+	if outages.Planned > 0 {
+		label += fmt.Sprintf(" · %d planned", outages.Planned)
 	}
 
 	return label
@@ -931,6 +937,26 @@ func moodStatus(key string) Status {
 	}
 }
 
+func moodState(key string) string {
+	switch key {
+	case "angry":
+		return "DEGRADED"
+	case "scared", "watching":
+		return "WATCH"
+	default:
+		return "OK"
+	}
+}
+
+func worseState(a, b string) string {
+	rank := map[string]int{"OK": 1, "WATCH": 2, "DEGRADED": 3}
+	if rank[a] == 0 || rank[b] <= rank[a] {
+		return a
+	}
+
+	return b
+}
+
 func legend(current Mood) []LegendMood {
 	out := make([]LegendMood, 0, len(MoodOrder))
 	for _, key := range MoodOrder {
@@ -1081,9 +1107,8 @@ func (p Presenter) ContainerNotFound(name string) Empty {
 // the user must still be able to leave the page.
 func (p Presenter) WaitingLayout() Layout {
 	return Layout{
-		Title:       "Waiting for data",
-		Sub:         "the dashboard is waiting for argus-backend to come up",
-		PartialPath: "—",
+		Title: "Waiting for data",
+		Sub:   "the dashboard is waiting for argus-backend to come up",
 		Nav: []NavItem{
 			{Key: "overview", Label: "Overview", Href: "/"},
 			{Key: "history", Label: "History", Href: "/history/alerts"},

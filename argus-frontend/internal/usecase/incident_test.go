@@ -218,8 +218,8 @@ func TestKillAndDiePairIsOneOutage(t *testing.T) {
 	if incidents[0].State != entity.IncidentClosed {
 		t.Errorf("State = %q, wanted closed", incidents[0].State)
 	}
-	if incidents[0].Cause != "kill" {
-		t.Errorf("Cause = %q, wanted the first failure cause, kill", incidents[0].Cause)
+	if incidents[0].Cause != "planned restart" || !incidents[0].Planned {
+		t.Errorf("Cause = %q, Planned = %v: kill followed by die within 30s is a planned stop", incidents[0].Cause, incidents[0].Planned)
 	}
 
 	d, ok := i0Duration(t, incidents)
@@ -432,5 +432,201 @@ func TestShortHistoryDowntimeMatchesOutages(t *testing.T) {
 	first := targets[0].Probe.FirstCheckedAt
 	if first == nil || now.Sub(*first).Round(time.Second) != 8*time.Minute {
 		t.Errorf("FirstCheckedAt = %v, want the oldest probe at -8m", first)
+	}
+}
+
+func TestProbeOutageWaitsForFailureThreshold(t *testing.T) {
+	start := now.Add(-time.Hour)
+	fb := fakeBackend{
+		threshold: 3,
+		targets: []targetJSON{
+			{ID: "t1", Name: "api", TargetType: "probe", Status: "up"},
+		},
+		probes: map[string][]probeJSON{
+			"t1": {
+				{ID: 1, TargetID: "t1", Success: false, CreatedAt: start},
+				{ID: 2, TargetID: "t1", Success: false, CreatedAt: start.Add(time.Minute)},
+				{ID: 3, TargetID: "t1", Success: true, CreatedAt: start.Add(2 * time.Minute)},
+				{ID: 4, TargetID: "t1", Success: false, CreatedAt: start.Add(10 * time.Minute)},
+				{ID: 5, TargetID: "t1", Success: false, CreatedAt: start.Add(11 * time.Minute)},
+				{ID: 6, TargetID: "t1", Success: false, CreatedAt: start.Add(12 * time.Minute)},
+				{ID: 7, TargetID: "t1", Success: true, CreatedAt: start.Add(13 * time.Minute)},
+				{ID: 8, TargetID: "t1", Success: false, CreatedAt: start.Add(20 * time.Minute)},
+			},
+		},
+	}
+
+	incidents, _, err := newUseCase(t, fb).Incidents(context.Background())
+	if err != nil {
+		t.Fatalf("Incidents: %v", err)
+	}
+	if len(incidents) != 1 {
+		t.Fatalf("incidents = %+v, wanted only the run that reached 3 failures", incidents)
+	}
+
+	i := incidents[0]
+	if !i.StartedAt.Equal(start.Add(10*time.Minute)) || i.State != entity.IncidentClosed {
+		t.Errorf("incident = %+v, wanted a closed outage starting at the first failure of the run", i)
+	}
+
+	summaries, err := newUseCase(t, fb).TargetStatus(context.Background())
+	if err != nil {
+		t.Fatalf("TargetStatus: %v", err)
+	}
+	if summaries[0].Outages24h.Count != 1 {
+		t.Errorf("Outages24h = %+v, the card must count the same single outage", summaries[0].Outages24h)
+	}
+}
+
+func TestProbeOutageDuringPlannedRestartIsMarked(t *testing.T) {
+	stopped := now.Add(-time.Hour)
+	fb := fakeBackend{
+		targets: []targetJSON{
+			{ID: "c1", Name: "immich", TargetType: "container", Status: "up"},
+			{ID: "p1", Name: "immich", Source: "http://immich/health", TargetType: "probe", Status: "up"},
+			{ID: "p2", Name: "other", Source: "http://other/health", TargetType: "probe", Status: "up"},
+		},
+		events: map[string][]eventJSON{
+			"c1": {
+				{ID: 1, TargetID: "c1", Event: "kill", Details: "signal=15", CreatedAt: stopped},
+				{ID: 2, TargetID: "c1", Event: "die", Details: "exitCode=0", CreatedAt: stopped.Add(5 * time.Second)},
+				{ID: 3, TargetID: "c1", Event: "start", CreatedAt: stopped.Add(time.Minute)},
+			},
+		},
+		probes: map[string][]probeJSON{
+			"p1": {
+				{ID: 1, TargetID: "p1", Success: true, CreatedAt: stopped.Add(-time.Minute)},
+				{ID: 2, TargetID: "p1", Success: false, CreatedAt: stopped.Add(20 * time.Second)},
+				{ID: 3, TargetID: "p1", Success: true, CreatedAt: stopped.Add(80 * time.Second)},
+			},
+			"p2": {
+				{ID: 4, TargetID: "p2", Success: false, CreatedAt: stopped.Add(20 * time.Second)},
+				{ID: 5, TargetID: "p2", Success: true, CreatedAt: stopped.Add(80 * time.Second)},
+			},
+		},
+	}
+
+	incidents, _, err := newUseCase(t, fb).Incidents(context.Background())
+	if err != nil {
+		t.Fatalf("Incidents: %v", err)
+	}
+
+	planned := map[string]bool{}
+	for _, i := range incidents {
+		if i.Kind == entity.KindProbe {
+			planned[i.TargetLabel] = i.Planned
+		}
+	}
+
+	if !planned["immich"] {
+		t.Errorf("immich probe outage must be marked planned: %+v", incidents)
+	}
+	if planned["other"] {
+		t.Errorf("an unrelated probe must stay a real outage: %+v", incidents)
+	}
+}
+
+func TestProbeOutageAfterCrashIsNotPlanned(t *testing.T) {
+	crashed := now.Add(-time.Hour)
+	fb := fakeBackend{
+		targets: []targetJSON{
+			{ID: "c1", Name: "immich", TargetType: "container", Status: "up"},
+			{ID: "p1", Name: "immich", Source: "http://immich/health", TargetType: "probe", Status: "up"},
+		},
+		events: map[string][]eventJSON{
+			"c1": {
+				{ID: 1, TargetID: "c1", Event: "die", Details: "exitCode=1", CreatedAt: crashed},
+				{ID: 2, TargetID: "c1", Event: "start", CreatedAt: crashed.Add(time.Minute)},
+			},
+		},
+		probes: map[string][]probeJSON{
+			"p1": {
+				{ID: 1, TargetID: "p1", Success: false, CreatedAt: crashed.Add(20 * time.Second)},
+				{ID: 2, TargetID: "p1", Success: true, CreatedAt: crashed.Add(80 * time.Second)},
+			},
+		},
+	}
+
+	incidents, _, err := newUseCase(t, fb).Incidents(context.Background())
+	if err != nil {
+		t.Fatalf("Incidents: %v", err)
+	}
+
+	for _, i := range incidents {
+		if i.Planned {
+			t.Errorf("a crash is not a planned restart: %+v", i)
+		}
+	}
+}
+
+func TestPlannedRestartIsLeftOutOfUptimeAndDowntime(t *testing.T) {
+	stopped := now.Truncate(time.Hour).Add(-2*time.Hour + 10*time.Minute)
+	fb := fakeBackend{
+		targets: []targetJSON{
+			{ID: "c1", Name: "immich", TargetType: "container", Status: "up"},
+			{ID: "p1", Name: "immich", Source: "http://immich/health", TargetType: "probe", Status: "up"},
+		},
+		events: map[string][]eventJSON{
+			"c1": {
+				{ID: 1, TargetID: "c1", Event: "kill", Details: "signal=15", CreatedAt: stopped},
+				{ID: 2, TargetID: "c1", Event: "die", Details: "exitCode=0", CreatedAt: stopped.Add(5 * time.Second)},
+				{ID: 3, TargetID: "c1", Event: "start", CreatedAt: stopped.Add(time.Minute)},
+			},
+		},
+		probes: map[string][]probeJSON{
+			"p1": {
+				{ID: 1, TargetID: "p1", Success: true, Latency: 10_000, CreatedAt: stopped.Add(-time.Minute)},
+				{ID: 2, TargetID: "p1", Success: false, CreatedAt: stopped.Add(20 * time.Second)},
+				{ID: 3, TargetID: "p1", Success: false, CreatedAt: stopped.Add(50 * time.Second)},
+				{ID: 4, TargetID: "p1", Success: true, Latency: 10_000, CreatedAt: stopped.Add(80 * time.Second)},
+				{ID: 5, TargetID: "p1", Success: false, CreatedAt: stopped.Add(time.Hour)},
+				{ID: 6, TargetID: "p1", Success: true, Latency: 10_000, CreatedAt: stopped.Add(time.Hour + time.Minute)},
+			},
+		},
+	}
+
+	uc := newUseCase(t, fb)
+
+	_, stats, err := uc.Incidents(context.Background())
+	if err != nil {
+		t.Fatalf("Incidents: %v", err)
+	}
+	if stats.Count != 3 || stats.Planned != 2 || stats.Total != time.Minute {
+		t.Errorf("stats = %+v, wanted 3 outages, 2 of them planned, and only the real minute in the total", stats)
+	}
+
+	summaries, err := uc.TargetStatus(context.Background())
+	if err != nil {
+		t.Fatalf("TargetStatus: %v", err)
+	}
+
+	for _, s := range summaries {
+		switch s.Kind {
+		case entity.KindProbe:
+			if s.Probe.Checks24h != 4 || s.Probe.Successes24h != 3 {
+				t.Errorf("probe checks = %d/%d, wanted 3/4: the two failures during the restart don't count",
+					s.Probe.Successes24h, s.Probe.Checks24h)
+			}
+			if s.Outages24h.Planned != 1 || s.Outages24h.Total != time.Minute {
+				t.Errorf("probe outages = %+v, wanted the planned one left out of the total", s.Outages24h)
+			}
+		case entity.KindContainer:
+			if s.Outages24h.Planned != 1 || s.Outages24h.Total != 0 {
+				t.Errorf("container outages = %+v, wanted the planned restart left out of the total", s.Outages24h)
+			}
+		case entity.KindHost:
+		}
+	}
+
+	points, err := uc.LatencySeries(context.Background())
+	if err != nil {
+		t.Fatalf("LatencySeries: %v", err)
+	}
+
+	hour := stopped.Truncate(time.Hour)
+	for _, p := range points {
+		if p.Hour.Equal(hour) && (p.UptimePct == nil || *p.UptimePct != 100) {
+			t.Errorf("uptime at %v = %v, wanted 100%%: the restart hour has only planned failures", p.Hour, p.UptimePct)
+		}
 	}
 }

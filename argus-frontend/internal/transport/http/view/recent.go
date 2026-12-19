@@ -31,7 +31,7 @@ func (p Presenter) Recent(r entity.Recent) RecentPanel {
 	var rows []RecentRow
 
 	for _, i := range r.Incidents {
-		row := p.recentRow(i.StartedAt, "outage", i.TargetLabel, i.Kind, "/history/outages", incidentStatus(i.State))
+		row := p.recentRow(i.StartedAt, "outage", i.TargetLabel, i.Kind, "/history/outages", outageStatus(i))
 		row.Text = i.Cause + " · " + incidentLabel(i.State)
 
 		if d, ok := i.Duration(); ok {

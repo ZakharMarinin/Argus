@@ -2,7 +2,7 @@
 <div class="page-head">
   <div>
     <h1 class="page-title">{{.Title}}</h1>
-    <p class="page-sub">{{.Sub}} <code class="page-sub__endpoint">hx-get {{.PartialPath}}</code></p>
+    <p class="page-sub">{{.Sub}}{{with .PartialPath}} <code class="page-sub__endpoint" title="Live data on this page is refreshed from this endpoint">hx-get {{.}}</code>{{end}}</p>
   </div>
 
   <div class="page-head__actions">

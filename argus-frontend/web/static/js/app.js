@@ -307,7 +307,7 @@
       scale.beginAtZero = false;
     }
     if (unit === '%') {
-      scale.suggestedMax = 100;
+      scale.max = 100;
       scale.beginAtZero = false;
     }
     // A series without units is a counter: a "0.5 events" tick is a lie.

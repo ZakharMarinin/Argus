@@ -150,3 +150,30 @@ func TestDowntimeTileNoFakeZero(t *testing.T) {
 		}
 	}
 }
+
+func TestPlannedOutagesStayOutOfDowntime(t *testing.T) {
+	stats := entity.IncidentStats{Count: 2, Planned: 2}
+
+	if got := downtimeOrDash(stats, true); got != "0 min" {
+		t.Errorf("downtime = %q, wanted 0 min when every outage was planned", got)
+	}
+	if got := downtimeStatus(stats); got != "" {
+		t.Errorf("downtime status = %q, planned outages must not paint the tile red", got)
+	}
+	if got := downtimeLabel(stats); !strings.Contains(got, "2 planned") {
+		t.Errorf("label = %q, wanted the planned count named", got)
+	}
+
+	tiles := Presenter{}.incidentStats(entity.IncidentStats{Count: 3, Planned: 1, Total: time.Minute, Longest: time.Minute})
+	if tiles[0].Status != StatusWarn || tiles[1].Value != "1 min" {
+		t.Errorf("tiles = %+v, wanted one real outage measured at 1 min", tiles)
+	}
+
+	onlyPlanned := Presenter{}.incidentStats(entity.IncidentStats{Count: 1, Planned: 1})
+	if onlyPlanned[0].Status != "" {
+		t.Errorf("tiles = %+v, a planned restart alone must not be highlighted", onlyPlanned)
+	}
+	if note := incidentNote(entity.IncidentStats{Count: 3, Planned: 1}); !strings.Contains(note, "1 planned, not counted in downtime") {
+		t.Errorf("note = %q", note)
+	}
+}

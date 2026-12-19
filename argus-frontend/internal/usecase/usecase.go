@@ -32,6 +32,7 @@ type Backend interface {
 	LogMatches(ctx context.Context, q entity.ListQuery) (entity.Page[entity.LogMatch], error)
 
 	Host(ctx context.Context) (entity.Host, error)
+	FailureThreshold(ctx context.Context) (int, error)
 	CreateTarget(ctx context.Context, t entity.Target) error
 	DeleteTarget(ctx context.Context, id string) error
 

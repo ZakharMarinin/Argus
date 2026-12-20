@@ -1,11 +1,8 @@
 // Package config reads the Argus YAML config; environment variables
 // override values from the file.
 //
-// web no longer connects to Postgres directly (spec §8 is outdated on this
-// point): the dashboard is a pure HTTP client of argus-backend, so the config
-// parses only the backend address and the settings of its own server. The
-// telegram, docker and probes sections are ignored on purpose: the dashboard
-// knows nothing about them.
+// web is a thin shell: it embeds the Svelte build and proxies the collector's
+// HTTP API, so it only needs the collector address and its own listen address.
 package config
 
 import (
@@ -22,25 +19,17 @@ type Config struct {
 	Web     Web     `yaml:"web"`
 }
 
-// Backend is the connection to the argus-backend HTTP API.
+// Backend is the connection to the collector HTTP API.
 type Backend struct {
-	// BaseURL is the backend address, for example "http://localhost:8081".
+	// BaseURL is the collector address, for example "http://localhost:8099".
 	BaseURL string `env:"ARGUS_BACKEND_URL" yaml:"base_url"`
-	// TimeoutSeconds is the timeout for HTTP requests to the backend.
+	// TimeoutSeconds is the timeout for web's own health probe.
 	TimeoutSeconds int `env-default:"5" yaml:"timeout_seconds"`
 }
 
 // Web holds the settings of the dashboard's HTTP server.
 type Web struct {
 	ListenAddr string `env-default:":8080" yaml:"listen_addr"`
-	// TemplateDir enables development mode: templates and static files are read
-	// from disk instead of being embedded in the binary. Empty in production.
-	TemplateDir string `yaml:"template_dir"`
-	// RetentionDays is how long the backend keeps history (the collector's own
-	// retention setting, duplicated here for display). It is shown on the
-	// alerts page so that an empty list reads as "nothing happened", not as
-	// "the history got lost".
-	RetentionDays int `env-default:"14" yaml:"retention_days"`
 }
 
 func Load(path string) (Config, error) {
@@ -66,10 +55,6 @@ func (c Config) validate() error {
 			c.Backend.BaseURL)
 	}
 
-	if c.Web.RetentionDays < 1 {
-		return fmt.Errorf("web.retention_days: %d - must be at least 1", c.Web.RetentionDays)
-	}
-
 	if c.Backend.TimeoutSeconds < 1 {
 		return fmt.Errorf("backend.timeout_seconds: %d - must be at least 1", c.Backend.TimeoutSeconds)
 	}
@@ -77,12 +62,7 @@ func (c Config) validate() error {
 	return nil
 }
 
-// Retention returns the retention period as a duration.
-func (c Config) Retention() time.Duration {
-	return time.Duration(c.Web.RetentionDays) * 24 * time.Hour
-}
-
-// Timeout returns the timeout for HTTP requests to the backend as a duration.
+// Timeout returns the timeout for the health probe.
 func (c Config) Timeout() time.Duration {
 	return time.Duration(c.Backend.TimeoutSeconds) * time.Second
 }

@@ -66,7 +66,7 @@ Everything it knows comes from four sources: HTTP health checks it performs itse
             ▼
     ┌──────────────────────────────────────────────────┐
     │  dashboard  (argus-frontend)  :8088              │
-    │  htmx · Alpine · Chart.js on Go templates        │
+    │  Svelte 5 · ECharts, embedded as static files     │
     └──────────────────────────────────────────────────┘
 ```
 
@@ -100,7 +100,7 @@ The 24-hour bar shows measured outages. Its background is deliberately neutral, 
 
 ![Container detail](docs/media/container.png)
 
-The same page has the container's Docker events per hour, the raw event list, and the log lines it matched. Click a container in the sidebar and you land there. Containers that need attention sort above the calm ones.
+The same page has the container's Docker events per hour, the raw event list, and the log lines it matched. Click a container and you land there. Containers that need attention sort above the calm ones.
 
 A container that crashed and came back on its own shows as *degraded* for 15 minutes, and its card says when that clears. A crash is an exit with a non-zero code or an OOM kill. Stops you asked for (`docker stop`, `docker restart`, `docker compose up` recreating a container) don't count: Docker reports them as a `kill` right before the exit, so they neither turn the card yellow nor raise an alert.
 
@@ -136,11 +136,11 @@ The overview counts matched lines over the last 24 hours, and the count feeds th
 
 ### Charts that keep their gaps
 
-Latency p95 and uptime across all probe targets, Docker events per hour for a single container, and log matches per hour split by severity. The charts are the one part of the page htmx never replaces: points arrive as JSON and datasets update in place, so tooltips and animation survive.
+Latency p95 and uptime across all probe targets, Docker events per hour for a single container, and log matches per hour split by severity. The charts are drawn with ECharts and update in place, so tooltips and animation survive live refreshes.
 
 ![Charts](docs/media/charts.svg)
 
-### Host resources in the sidebar
+### Host resources
 
 CPU, RAM and the root partition, refreshed every 10 seconds:
 
@@ -212,11 +212,11 @@ Asleep never means all is well. Next to the mood, the card says which signal cho
 
 ### Details that matter at 3am
 
-- **Live without reloads.** Every panel re-fetches itself and swaps in place: every 10 seconds for live numbers, every 15-30 seconds for history lists. A chip in the header shows the age of the data, pauses polling when you click it, and says `lost connection to server` when requests start failing.
+- **Live without reloads.** The SPA opens one SSE stream (`/v1/api/stream`); events tell it which REST resources changed, and only those blocks re-fetch. The chip in the header says `Live`, falls back to 10-second REST polling with `Updated N s ago` when the stream is unavailable, and shows `Reconnecting` / `Offline since …` when nothing answers. Red changes you can't see on the current page arrive as pop-up notices; the tab title carries them in the background.
 - **Only real changes flash.** A panel that swapped identical content stays still, so a blinking screen always means something actually changed.
-- **Works offline.** htmx, Alpine, Chart.js and both fonts are vendored into the binary. The dashboard opens on a host with no internet.
+- **Works offline.** The Svelte build, ECharts, both fonts, the logo and the mascot GIFs are embedded into the Go binary. The dashboard opens on a host with no internet.
 - **Dark and light.** The theme is resolved by an inline script before first paint, so the page never flashes the wrong palette.
-- **Honest failure.** When the collector is unreachable, pages show a waiting screen that checks back every 5 seconds and reloads itself once the collector answers. Panels already on screen keep the last live data instead of blanking out.
+- **Honest failure.** When the collector is unreachable, the last data stays readable with an offline banner and data timestamp; new blocks show their own retry instead of blanking the screen. Offline is declared after 2 minutes without an answer from either the stream or REST.
 
 ## Getting started
 
@@ -237,10 +237,12 @@ Migrations are built into the collector and run on every start, before anything 
 The collector alone still starts from `argus-backend/` with its own `docker compose up -d`. To work on the dashboard, run it from source against that collector:
 
 ```bash
-cd argus-frontend
-export ARGUS_BACKEND_URL=http://localhost:8099
-go run ./cmd/web -config config.yaml
+cd argus-frontend/ui
+bun install
+ARGUS_BACKEND_URL=http://localhost:8099 bun run dev   # Vite on :5173, proxies /v1 to the collector
 ```
+
+For the production shell (`go run ./cmd/web` on `:8088`, or the Docker image), build the UI first with `bun run build` in `argus-frontend/ui/`; the Go binary embeds `ui/dist` and proxies `/v1/api` with an allowlist.
 
 ### 2. Tell Argus what to watch
 
@@ -353,16 +355,14 @@ Secrets come from the environment or `.env`: `POSTGRES_URL`, `BOT_TOKEN`, `CHAT_
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `backend.base_url` | none | collector address, required |
-| `backend.timeout_seconds` | `5` | per-request timeout to the collector |
+| `backend.timeout_seconds` | `5` | timeout for the `/healthz` probe of the collector |
 | `web.listen_addr` | `:8080` | where the dashboard listens (this repo's config sets `:8088`) |
-| `web.template_dir` | empty | set to `./web` to load templates and CSS from disk during development |
-| `web.retention_days` | `14` | shown on the History page; set it to match the collector's `retention.keep` |
 
 ## Deliberately not in this version
 
 Named here because a monitoring tool that hides its blind spots is the problem it claims to solve:
 
-- **No history of host resources.** The sidebar shows the latest sample only; there's no chart of CPU, memory or disk over time.
+- **No history of host resources.** The host tiles show the latest sample only; the History → Host tab explains why there is no chart yet.
 - **No per-container CPU or memory.** Host resources are for the whole machine.
 - **Only the root partition.** A separate disk for `/var/lib/docker` or `/home` isn't measured.
 - **Docker Desktop reports its VM.** On macOS and Windows the host is the Docker virtual machine, so the numbers are that machine's, not your laptop's.
@@ -386,17 +386,20 @@ argus-backend/     collector: prober, watcher, matcher, alerter, cleaner, REST A
   internal/transport/http       chi router, handlers, swagger
   migrations/                   goose
 
-argus-frontend/    dashboard
-  internal/domain/entity        domain types, no dependencies
-  internal/usecase              aggregation: uptime, outages, p95
-  internal/gateway/backend      HTTP client to the collector
-  internal/transport/http       router, handlers, presenter, templates
-  web/                          templates and static assets, go:embed
+argus-frontend/    dashboard shell + Svelte SPA
+  cmd/web                       Go entrypoint
+  internal/config               config + .env
+  internal/server               embedded UI, /v1/api proxy allowlist, /healthz
+  ui/                           Svelte 5 SPA (TypeScript, Vite, ECharts)
+    src/lib/logic               pure functions: attention rows, summaries, chart gaps
+    src/lib/store.svelte.ts     SSE stream, polling fallback, notices, tab title
+    src/pages                   Overview, Containers, Container, Uptime, Alerts, History, Settings
+    dist/                       built assets, embedded by go:embed
 ```
 
-Ports are declared by the consumer, so dependencies point inward: the aggregation layer knows nothing about HTTP, and the domain layer knows nothing about HTTP or HTML. The dashboard connects over the API only: it has no database driver at all. Its only dependencies load the config file and `.env`; everything else is the standard library.
+The dashboard connects over the API only: it has no database driver and no server-side aggregation. Outage durations, uptime, p95, timeline slots and container state are computed by the collector; the SPA only decides how to present them. The Go shell's only dependencies load the config file and `.env`.
 
-Stack: Go, PostgreSQL 16, htmx, Alpine.js, Chart.js, raw CSS. No SPA framework, no build pipeline, no CDN.
+Stack: Go, PostgreSQL 16, Svelte 5, TypeScript, Vite, ECharts, raw CSS. Self-contained build; no CDN.
 
 ## License
 

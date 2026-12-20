@@ -1,5 +1,5 @@
-// Package app assembles and runs the dashboard process: dependencies, the HTTP
-// server and the shutdown order.
+// Package app assembles and runs the dashboard process: the embedded UI shell
+// and the HTTP server around the collector proxy.
 package app
 
 import (
@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"argus-frontend/internal/config"
+	"argus-frontend/internal/server"
 )
 
 // shutdownTimeout is how long we wait for in-flight requests to finish.
@@ -20,7 +21,6 @@ const shutdownTimeout = 5 * time.Second
 type App struct {
 	cfg    *config.Config
 	log    *slog.Logger
-	di     *Container
 	server *http.Server
 	errc   chan error
 }
@@ -30,15 +30,13 @@ func NewApp(cfg *config.Config, log *slog.Logger) *App {
 	return &App{
 		cfg:  cfg,
 		log:  log,
-		di:   NewContainer(cfg, log),
 		errc: make(chan error, 1),
 	}
 }
 
 // Run starts the HTTP server and returns without waiting for it to stop.
-// An error means the process has nothing to do: broken templates or routes.
-func (a *App) Run(ctx context.Context) error {
-	handler, err := a.di.Router()
+func (a *App) Run(_ context.Context) error {
+	handler, err := server.NewHandler(*a.cfg, a.log)
 	if err != nil {
 		return err
 	}
@@ -58,11 +56,6 @@ func (a *App) Run(ctx context.Context) error {
 		}
 	}()
 
-	// The first connectivity check runs in the background and is only logged:
-	// an unavailable backend at startup isn't a startup failure, the waiting
-	// page already explains it.
-	go a.checkBackend(ctx)
-
 	return nil
 }
 
@@ -81,20 +74,6 @@ func (a *App) Stop(ctx context.Context) {
 	if err != nil {
 		a.log.Error("server did not shut down cleanly", "err", err)
 	}
-}
-
-func (a *App) checkBackend(ctx context.Context) {
-	ctx, cancel := context.WithTimeout(ctx, shutdownTimeout)
-	defer cancel()
-
-	err := a.di.UseCase().Ping(ctx)
-	if err != nil {
-		a.log.Warn("argus-backend is not available yet, showing the waiting screen", "err", err)
-
-		return
-	}
-
-	a.log.Info("argus-backend is responding")
 }
 
 // version is set at build time:

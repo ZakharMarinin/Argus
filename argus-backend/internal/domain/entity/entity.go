@@ -144,6 +144,7 @@ type ContainerEvent struct {
 	TargetID  uuid.UUID `json:"target_id"`
 	Event     EventType `json:"event"`
 	Details   string    `json:"details"`
+	CountsAs  string    `json:"counts_as"`
 	CreatedAt time.Time `json:"created_at"`
 }
 
@@ -206,5 +207,17 @@ type HostSnapshot struct {
 }
 
 type Settings struct {
-	FailureThreshold int `json:"failure_threshold"`
+	FailureThreshold  int     `json:"failure_threshold"`
+	ProbeIntervalS    int     `json:"probe_interval_s"`
+	ProbeTimeoutS     int     `json:"probe_timeout_s"`
+	HostIntervalS     int     `json:"host_interval_s"`
+	HostWarningPct    float64 `json:"host_warning_pct"`
+	HostCriticalPct   float64 `json:"host_critical_pct"`
+	HostConsecutive   int     `json:"host_consecutive"`
+	CrashLoopRestarts int     `json:"crash_loop_restarts"`
+	CrashLoopWindowS  int     `json:"crash_loop_window_s"`
+	AlertCooldownS    int     `json:"alert_cooldown_s"`
+	RetentionS        int     `json:"retention_s"`
+	PlannedStopGraceS int     `json:"planned_stop_grace_s"`
+	CrashWindowS      int     `json:"crash_window_s"`
 }

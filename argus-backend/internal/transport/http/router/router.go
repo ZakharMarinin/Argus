@@ -15,9 +15,15 @@ func Router(log *slog.Logger, r *chi.Mux, h *handlers.Handler) {
 
 	r.Route("/v1/api", func(r chi.Router) {
 		r.Use(middleware.New(log))
-		
+
 		r.Get("/host", h.GetHost)
 		r.Get("/settings", h.GetSettings)
+		r.Get("/status", h.GetStatus)
+		r.Get("/incidents", h.GetIncidents)
+		r.Get("/timeline", h.GetTimeline)
+		r.Get("/latency", h.GetLatency)
+		r.Get("/uptime/daily", h.GetUptimeDaily)
+		r.Get("/stream", h.Stream)
 
 		r.Route("/targets", func(r chi.Router) {
 			r.Post("/", h.CreateTarget)

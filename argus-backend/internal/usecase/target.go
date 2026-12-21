@@ -19,16 +19,29 @@ func (uc *UseCase) CreateTarget(ctx context.Context, target *entity.Target) (*en
 	target.Status = "unknown"
 
 	created, err := uc.db.CreateTarget(ctx, target)
+	if err == nil {
+		uc.publish("target", map[string]any{"id": target.ID.String(), "op": "created"})
+	}
 
 	return created, wrapErr(op, err)
 }
 
 func (uc *UseCase) UpdateTargetStatus(ctx context.Context, id uuid.UUID, status string) (*entity.Target, error) {
-	return uc.db.UpdateTargetStatus(ctx, id, status)
+	updated, err := uc.db.UpdateTargetStatus(ctx, id, status)
+	if err == nil {
+		uc.publish("target", map[string]any{"id": id.String(), "op": "updated"})
+	}
+
+	return updated, err
 }
 
 func (uc *UseCase) DeleteTarget(ctx context.Context, id uuid.UUID) error {
-	return uc.db.DeleteTarget(ctx, id)
+	err := uc.db.DeleteTarget(ctx, id)
+	if err == nil {
+		uc.publish("target", map[string]any{"id": id.String(), "op": "deleted"})
+	}
+
+	return err
 }
 
 func (uc *UseCase) GetTarget(ctx context.Context, id uuid.UUID) (*entity.Target, error) {

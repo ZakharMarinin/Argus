@@ -3,14 +3,17 @@ package prober
 import (
 	"argus-collector/internal/config"
 	"argus-collector/internal/domain/entity"
+	"argus-collector/internal/insight"
 	"context"
 	"crypto/tls"
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net"
 	"net/http"
 	"net/url"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -35,10 +38,12 @@ type UseCase interface {
 }
 
 type Prober struct {
-	cfg      *config.Config
-	log      *slog.Logger
-	uc       UseCase
-	failures map[uuid.UUID]int
+	cfg        *config.Config
+	log        *slog.Logger
+	uc         UseCase
+	failures   map[uuid.UUID]int
+	mu         sync.RWMutex
+	lastErrors map[uuid.UUID]insight.ErrorAt
 }
 
 type probeResult struct {
@@ -48,7 +53,13 @@ type probeResult struct {
 }
 
 func NewProber(cfg *config.Config, log *slog.Logger, uc UseCase) *Prober {
-	return &Prober{cfg: cfg, log: log, uc: uc, failures: make(map[uuid.UUID]int)}
+	return &Prober{
+		cfg:        cfg,
+		log:        log,
+		uc:         uc,
+		failures:   make(map[uuid.UUID]int),
+		lastErrors: make(map[uuid.UUID]insight.ErrorAt),
+	}
 }
 
 func (p *Prober) checkProbe(ctx context.Context, target *entity.Target) (*entity.Probe, string, error) {
@@ -61,7 +72,7 @@ func (p *Prober) checkProbe(ctx context.Context, target *entity.Target) (*entity
 
 	client := http.Client{Timeout: p.cfg.Prober.ProbeTimeout}
 
-	probe := &entity.Probe{TargetID: target.ID}
+	probe := &entity.Probe{TargetID: target.ID, CreatedAt: time.Now()}
 
 	resp, err := client.Do(req)
 	if err != nil {
@@ -163,9 +174,14 @@ func (p *Prober) runChecks(ctx context.Context, targets []*entity.Target) []prob
 func (p *Prober) transition(result probeResult) (string, *entity.Alert) {
 	id := result.target.ID
 	current := result.target.Status
+	at := result.probe.CreatedAt
+	if at.IsZero() {
+		at = time.Now()
+	}
 
 	if result.probe.Success {
 		delete(p.failures, id)
+		p.clearLastError(id)
 
 		switch current {
 		case statusUp:
@@ -178,12 +194,41 @@ func (p *Prober) transition(result probeResult) (string, *entity.Alert) {
 	}
 
 	p.failures[id]++
+	p.setLastError(id, result.target.Source, result.reason, at)
 
 	if current == statusDown || p.failures[id] < p.cfg.Prober.FailureThreshold {
 		return "", nil
 	}
 
 	return statusDown, &entity.Alert{TargetID: &id, Severity: entity.SeverityError, Details: result.reason}
+}
+
+func (p *Prober) setLastError(id uuid.UUID, source, reason string, at time.Time) {
+	text := reason
+	if hint := selfAddressHint(source); hint != "" {
+		text = strings.TrimSuffix(text, hint)
+	}
+
+	p.mu.Lock()
+	p.lastErrors[id] = insight.ErrorAt{Text: text, At: at}
+	p.mu.Unlock()
+}
+
+func (p *Prober) clearLastError(id uuid.UUID) {
+	p.mu.Lock()
+	delete(p.lastErrors, id)
+	p.mu.Unlock()
+}
+
+// LastErrors returns a copy of the latest failure reason per target.
+func (p *Prober) LastErrors() map[uuid.UUID]insight.ErrorAt {
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+
+	out := make(map[uuid.UUID]insight.ErrorAt, len(p.lastErrors))
+	maps.Copy(out, p.lastErrors)
+
+	return out
 }
 
 func (p *Prober) handleTransitions(ctx context.Context, results []probeResult) {

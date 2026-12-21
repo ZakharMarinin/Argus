@@ -3512,6 +3512,80 @@ func (_c *MockStorage_GetAlertsByNotification_Call) RunAndReturn(run func(ctx co
 	return _c
 }
 
+// GetAlertsSince provides a mock function for the type MockStorage
+func (_mock *MockStorage) GetAlertsSince(ctx context.Context, since time.Time, maxSeverity entity.Severity) ([]*entity.Alert, error) {
+	ret := _mock.Called(ctx, since, maxSeverity)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetAlertsSince")
+	}
+
+	var r0 []*entity.Alert
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, time.Time, entity.Severity) ([]*entity.Alert, error)); ok {
+		return returnFunc(ctx, since, maxSeverity)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, time.Time, entity.Severity) []*entity.Alert); ok {
+		r0 = returnFunc(ctx, since, maxSeverity)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]*entity.Alert)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, time.Time, entity.Severity) error); ok {
+		r1 = returnFunc(ctx, since, maxSeverity)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockStorage_GetAlertsSince_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetAlertsSince'
+type MockStorage_GetAlertsSince_Call struct {
+	*mock.Call
+}
+
+// GetAlertsSince is a helper method to define mock.On call
+//   - ctx context.Context
+//   - since time.Time
+//   - maxSeverity entity.Severity
+func (_e *MockStorage_Expecter) GetAlertsSince(ctx any, since any, maxSeverity any) *MockStorage_GetAlertsSince_Call {
+	return &MockStorage_GetAlertsSince_Call{Call: _e.mock.On("GetAlertsSince", ctx, since, maxSeverity)}
+}
+
+func (_c *MockStorage_GetAlertsSince_Call) Run(run func(ctx context.Context, since time.Time, maxSeverity entity.Severity)) *MockStorage_GetAlertsSince_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 time.Time
+		if args[1] != nil {
+			arg1 = args[1].(time.Time)
+		}
+		var arg2 entity.Severity
+		if args[2] != nil {
+			arg2 = args[2].(entity.Severity)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStorage_GetAlertsSince_Call) Return(alerts []*entity.Alert, err error) *MockStorage_GetAlertsSince_Call {
+	_c.Call.Return(alerts, err)
+	return _c
+}
+
+func (_c *MockStorage_GetAlertsSince_Call) RunAndReturn(run func(ctx context.Context, since time.Time, maxSeverity entity.Severity) ([]*entity.Alert, error)) *MockStorage_GetAlertsSince_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetAllEvents provides a mock function for the type MockStorage
 func (_mock *MockStorage) GetAllEvents(ctx context.Context, limit uint64, offset int) ([]*entity.ContainerEvent, error) {
 	ret := _mock.Called(ctx, limit, offset)
@@ -3938,6 +4012,74 @@ func (_c *MockStorage_GetEventsByType_Call) RunAndReturn(run func(ctx context.Co
 	return _c
 }
 
+// GetEventsSince provides a mock function for the type MockStorage
+func (_mock *MockStorage) GetEventsSince(ctx context.Context, since time.Time) ([]*entity.ContainerEvent, error) {
+	ret := _mock.Called(ctx, since)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetEventsSince")
+	}
+
+	var r0 []*entity.ContainerEvent
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, time.Time) ([]*entity.ContainerEvent, error)); ok {
+		return returnFunc(ctx, since)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, time.Time) []*entity.ContainerEvent); ok {
+		r0 = returnFunc(ctx, since)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]*entity.ContainerEvent)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, time.Time) error); ok {
+		r1 = returnFunc(ctx, since)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockStorage_GetEventsSince_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetEventsSince'
+type MockStorage_GetEventsSince_Call struct {
+	*mock.Call
+}
+
+// GetEventsSince is a helper method to define mock.On call
+//   - ctx context.Context
+//   - since time.Time
+func (_e *MockStorage_Expecter) GetEventsSince(ctx any, since any) *MockStorage_GetEventsSince_Call {
+	return &MockStorage_GetEventsSince_Call{Call: _e.mock.On("GetEventsSince", ctx, since)}
+}
+
+func (_c *MockStorage_GetEventsSince_Call) Run(run func(ctx context.Context, since time.Time)) *MockStorage_GetEventsSince_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 time.Time
+		if args[1] != nil {
+			arg1 = args[1].(time.Time)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStorage_GetEventsSince_Call) Return(containerEvents []*entity.ContainerEvent, err error) *MockStorage_GetEventsSince_Call {
+	_c.Call.Return(containerEvents, err)
+	return _c
+}
+
+func (_c *MockStorage_GetEventsSince_Call) RunAndReturn(run func(ctx context.Context, since time.Time) ([]*entity.ContainerEvent, error)) *MockStorage_GetEventsSince_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // GetLogMatch provides a mock function for the type MockStorage
 func (_mock *MockStorage) GetLogMatch(ctx context.Context, id int) (*entity.LogMatch, error) {
 	ret := _mock.Called(ctx, id)
@@ -4002,6 +4144,74 @@ func (_c *MockStorage_GetLogMatch_Call) Return(logMatch *entity.LogMatch, err er
 }
 
 func (_c *MockStorage_GetLogMatch_Call) RunAndReturn(run func(ctx context.Context, id int) (*entity.LogMatch, error)) *MockStorage_GetLogMatch_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetLogMatchesSince provides a mock function for the type MockStorage
+func (_mock *MockStorage) GetLogMatchesSince(ctx context.Context, since time.Time) ([]*entity.LogMatch, error) {
+	ret := _mock.Called(ctx, since)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetLogMatchesSince")
+	}
+
+	var r0 []*entity.LogMatch
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, time.Time) ([]*entity.LogMatch, error)); ok {
+		return returnFunc(ctx, since)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, time.Time) []*entity.LogMatch); ok {
+		r0 = returnFunc(ctx, since)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]*entity.LogMatch)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, time.Time) error); ok {
+		r1 = returnFunc(ctx, since)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockStorage_GetLogMatchesSince_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetLogMatchesSince'
+type MockStorage_GetLogMatchesSince_Call struct {
+	*mock.Call
+}
+
+// GetLogMatchesSince is a helper method to define mock.On call
+//   - ctx context.Context
+//   - since time.Time
+func (_e *MockStorage_Expecter) GetLogMatchesSince(ctx any, since any) *MockStorage_GetLogMatchesSince_Call {
+	return &MockStorage_GetLogMatchesSince_Call{Call: _e.mock.On("GetLogMatchesSince", ctx, since)}
+}
+
+func (_c *MockStorage_GetLogMatchesSince_Call) Run(run func(ctx context.Context, since time.Time)) *MockStorage_GetLogMatchesSince_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 time.Time
+		if args[1] != nil {
+			arg1 = args[1].(time.Time)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStorage_GetLogMatchesSince_Call) Return(logMatchs []*entity.LogMatch, err error) *MockStorage_GetLogMatchesSince_Call {
+	_c.Call.Return(logMatchs, err)
+	return _c
+}
+
+func (_c *MockStorage_GetLogMatchesSince_Call) RunAndReturn(run func(ctx context.Context, since time.Time) ([]*entity.LogMatch, error)) *MockStorage_GetLogMatchesSince_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -4206,6 +4416,74 @@ func (_c *MockStorage_GetProbesByTarget_Call) Return(probes []*entity.Probe, err
 }
 
 func (_c *MockStorage_GetProbesByTarget_Call) RunAndReturn(run func(ctx context.Context, targetID uuid.UUID) ([]*entity.Probe, error)) *MockStorage_GetProbesByTarget_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// GetProbesSince provides a mock function for the type MockStorage
+func (_mock *MockStorage) GetProbesSince(ctx context.Context, since time.Time) ([]*entity.Probe, error) {
+	ret := _mock.Called(ctx, since)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetProbesSince")
+	}
+
+	var r0 []*entity.Probe
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, time.Time) ([]*entity.Probe, error)); ok {
+		return returnFunc(ctx, since)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, time.Time) []*entity.Probe); ok {
+		r0 = returnFunc(ctx, since)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]*entity.Probe)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, time.Time) error); ok {
+		r1 = returnFunc(ctx, since)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockStorage_GetProbesSince_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetProbesSince'
+type MockStorage_GetProbesSince_Call struct {
+	*mock.Call
+}
+
+// GetProbesSince is a helper method to define mock.On call
+//   - ctx context.Context
+//   - since time.Time
+func (_e *MockStorage_Expecter) GetProbesSince(ctx any, since any) *MockStorage_GetProbesSince_Call {
+	return &MockStorage_GetProbesSince_Call{Call: _e.mock.On("GetProbesSince", ctx, since)}
+}
+
+func (_c *MockStorage_GetProbesSince_Call) Run(run func(ctx context.Context, since time.Time)) *MockStorage_GetProbesSince_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 time.Time
+		if args[1] != nil {
+			arg1 = args[1].(time.Time)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStorage_GetProbesSince_Call) Return(probes []*entity.Probe, err error) *MockStorage_GetProbesSince_Call {
+	_c.Call.Return(probes, err)
+	return _c
+}
+
+func (_c *MockStorage_GetProbesSince_Call) RunAndReturn(run func(ctx context.Context, since time.Time) ([]*entity.Probe, error)) *MockStorage_GetProbesSince_Call {
 	_c.Call.Return(run)
 	return _c
 }

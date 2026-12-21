@@ -60,22 +60,48 @@ type LogMatchRepository interface {
 	FindLogMatches(ctx context.Context, f entity.ListFilter) ([]*entity.LogMatch, int, error)
 }
 
+type InsightRepository interface {
+	GetProbesSince(ctx context.Context, since time.Time) ([]*entity.Probe, error)
+	GetEventsSince(ctx context.Context, since time.Time) ([]*entity.ContainerEvent, error)
+	GetAlertsSince(ctx context.Context, since time.Time, maxSeverity entity.Severity) ([]*entity.Alert, error)
+	GetLogMatchesSince(ctx context.Context, since time.Time) ([]*entity.LogMatch, error)
+}
+
 type Storage interface {
 	TargetRepository
 	ProberRepository
 	AlertRepository
 	EventRepository
 	LogMatchRepository
+	InsightRepository
+}
+
+// Publisher is the optional event hub; nil in tests and when there are no subscribers.
+type Publisher interface {
+	Publish(event string, data any)
 }
 
 type UseCase struct {
-	db Storage
+	db        Storage
+	publisher Publisher
 }
 
 func NewUseCase(db Storage) *UseCase {
 	return &UseCase{
 		db: db,
 	}
+}
+
+func (uc *UseCase) SetPublisher(publisher Publisher) {
+	uc.publisher = publisher
+}
+
+func (uc *UseCase) publish(event string, data any) {
+	if uc.publisher == nil {
+		return
+	}
+
+	uc.publisher.Publish(event, data)
 }
 
 func wrapErr(op string, err error) error {

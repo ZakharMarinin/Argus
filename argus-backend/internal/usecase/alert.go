@@ -16,6 +16,13 @@ func (uc *UseCase) CreateAlert(ctx context.Context, alert *entity.Alert) (*entit
 	alert.CreatedAt = time.Now()
 
 	created, err := uc.db.CreateAlert(ctx, alert)
+	if err == nil {
+		uc.publish("alert", map[string]any{
+			"id":        created.ID,
+			"severity":  created.Severity.String(),
+			"target_id": created.TargetID,
+		})
+	}
 
 	return created, wrapErr(op, err)
 }

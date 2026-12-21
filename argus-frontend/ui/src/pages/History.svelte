@@ -556,7 +556,9 @@
           <span class="stat__label">Outages</span>
           <strong class="stat__value" class:is-red={probeIncidents.length > 0}>{incidentsRes.data ? probeIncidents.length : '—'}</strong>
           <span class="stat__sub">
-            {#if !incidentsRes.data}
+            {#if incidentsRes.error && !incidentsRes.data}
+              couldn't load · <button type="button" class="link link--button" onclick={loadIncidentsRange}>Retry</button>
+            {:else if !incidentsRes.data}
               loading…
             {:else if openIncidents.length > 0}
               {openIncidents.length} still going{#if openNames} · {openNames}{/if}
@@ -571,7 +573,9 @@
           <span class="stat__label">Downtime</span>
           <strong class="stat__value">{incidentsRes.data ? elapsedLong(downtime.totalS) : '—'}</strong>
           <span class="stat__sub">
-            {#if downtime.closedS > 0 && downtime.openS > 0}
+            {#if incidentsRes.error && !incidentsRes.data}
+              unavailable
+            {:else if downtime.closedS > 0 && downtime.openS > 0}
               {elapsedLong(downtime.closedS)} closed + {elapsedLong(downtime.openS)} ongoing
             {:else if downtime.openS > 0}
               {elapsedLong(downtime.openS)} ongoing
@@ -824,8 +828,8 @@
             </div>
             {#each outageItems as inc, i (inc.target_id + inc.started_at + i)}
               <div class="outage-tr" class:is-planned={inc.planned}>
-                <span class="mono">{dayMonth(toMs(inc.started_at) ?? now)} {clock(inc.started_at)}</span>
-                <span class="mono">
+                <span class="mono" data-label="Start">{dayMonth(toMs(inc.started_at) ?? now)} {clock(inc.started_at)}</span>
+                <span class="mono" data-label="End">
                   {#if inc.state === 'open'}
                     → now
                   {:else if inc.state === 'unclosed'}
@@ -834,12 +838,12 @@
                     {dayMonth(toMs(inc.ended_at) ?? now)} {clock(inc.ended_at)}
                   {/if}
                 </span>
-                <span class="mono" class:is-red={!inc.planned && inc.state !== 'unclosed'}>
+                <span class="mono" data-label="Duration" class:is-red={!inc.planned && inc.state !== 'unclosed'}>
                   {outageDuration(inc)}
                   {#if inc.planned}<span class="outage-badge">not in totals</span>{/if}
                   {#if inc.state === 'unclosed'}<span class="outage-badge">unclosed</span>{/if}
                 </span>
-                <span class="outage-object">
+                <span class="outage-object" data-label="Object">
                   {#if inc.kind === 'container'}
                     <a href={`/containers/${encodeURIComponent(inc.name)}`} data-link>{inc.name}</a>
                   {:else}
@@ -847,7 +851,7 @@
                   {/if}
                   <span class="muted small"> · {inc.kind === 'probe' ? 'uptime' : 'container'}</span>
                 </span>
-                <span class="outage-reason">{outageReason(inc)}</span>
+                <span class="outage-reason" data-label="Reason">{outageReason(inc)}</span>
               </div>
             {/each}
           </div>

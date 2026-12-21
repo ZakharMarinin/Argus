@@ -713,7 +713,7 @@
                 <span class="recent-time mono">{clock(alert.created_at)}</span>
                 <span class="status-dot tone-dot-{sevTone(alert.severity)}"></span>
                 <span class="recent-msg" title={alert.details}>{alert.details}</span>
-                <span class="recent-source">{recentSourceName(alert)}</span>
+                <span class="recent-source" title={recentSourceName(alert)}>{recentSourceName(alert)}</span>
               </div>
             {/each}
           </div>

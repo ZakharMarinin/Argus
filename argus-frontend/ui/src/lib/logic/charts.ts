@@ -205,7 +205,6 @@ export function latencyLineOption(opts: {
         formatter: (value: number) => axisTimeLabel(value, rangeMs),
       },
       splitLine: { show: false },
-      axisPointer: { show: false },
     },
     yAxis: {
       type: 'value',

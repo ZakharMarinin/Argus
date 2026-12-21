@@ -361,6 +361,18 @@
     <div class="sk sk--line" style="width:320px;height:30px;margin-top:12px"></div>
   </div>
   <div class="card sk-card"><div class="sk sk--line" style="width:55%;height:24px"></div><div class="sk sk--line" style="width:100%;margin-top:18px"></div><div class="sk-bars">{#each Array(48) as _, i (i)}<div class="sk sk--bar"></div>{/each}</div></div>
+{:else if store.status.error && !store.status.data}
+  <div class="page-head">
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="/containers" data-link><Icon name="arrow-left" size={13} /> Containers</a><span>/</span><span>{name}</span></nav>
+  </div>
+  <section class="card empty-card">
+    <Icon name="alert-circle" size={20} />
+    <div>
+      <h2>Couldn't load {name}</h2>
+      <p class="muted">{store.status.error}</p>
+    </div>
+    <button type="button" class="btn btn--ghost" onclick={() => store.loadStatus()}>Retry</button>
+  </section>
 {:else if store.status.loaded && !target}
   <div class="page-head">
     <nav class="crumbs" aria-label="Breadcrumb"><a href="/containers" data-link><Icon name="arrow-left" size={13} /> Containers</a><span>/</span><span>{name}</span></nav>

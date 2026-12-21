@@ -241,6 +241,12 @@
     </div>
   </div>
 
+  {#if incidentsRes.error && !incidentsRes.data}
+    <div class="inline-error">
+      Couldn't load 24h outages · <button type="button" class="link link--button" onclick={loadIncidents}>Retry</button>
+    </div>
+  {/if}
+
   <section
     class="card table-card"
     role="region"

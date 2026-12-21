@@ -327,3 +327,12 @@ func TestPointsLimit(t *testing.T) {
 	assert.Equal(t, 672, insight.Points(now.Add(-14*24*time.Hour), now, 30*time.Minute))
 	assert.Equal(t, 96, insight.Points(now.Add(-24*time.Hour), now, 15*time.Minute))
 }
+
+func TestPointsIgnoresClockDrift(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 12, 21, 4, 0, 0, 0, time.UTC)
+	// The handler parses since=24h a moment before the service reads its own clock.
+	assert.Equal(t, 48, insight.Points(now.Add(-24*time.Hour), now.Add(500*time.Microsecond), 30*time.Minute))
+	assert.Equal(t, 96, insight.Points(now.Add(-24*time.Hour), now.Add(2*time.Millisecond), 15*time.Minute))
+}

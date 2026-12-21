@@ -19,7 +19,13 @@ func Points(since, now time.Time, step time.Duration) int {
 		return 1
 	}
 
-	return int(math.Ceil(float64(now.Sub(since)) / float64(step)))
+	ratio := float64(now.Sub(since)) / float64(step)
+	rounded := math.Round(ratio)
+	if math.Abs(ratio-rounded) < 1e-4 {
+		ratio = rounded
+	}
+
+	return int(math.Ceil(ratio))
 }
 
 // Timeline derives the worst state of every slot for all targets and overall.

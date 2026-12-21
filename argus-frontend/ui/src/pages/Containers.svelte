@@ -296,29 +296,29 @@
             <div class="ctn-state"><span class="pill pill--{item.stateTone}">{item.stateLabel}</span></div>
             <div class="ctn-cell ctn-cell--upfor">
               <span class="ctn-cell__label">Up for</span>
-              <span>{upFor(item)}</span>
+              <span class="ctn-cell__value">{upFor(item)}</span>
             </div>
             <div class="ctn-cell">
               <span class="ctn-cell__label">Restarts · 24h</span>
-              <span class="mono">{c?.restarts_24h ?? 0}</span>
+              <span class="mono ctn-cell__value">{c?.restarts_24h ?? 0}</span>
               {#if (c?.planned_24h ?? 0) > 0}<span class="cell-sub">{c!.planned_24h} planned</span>{/if}
             </div>
             <div class="ctn-cell">
               <span class="ctn-cell__label">Outages · 24h</span>
-              <span class="mono" class:is-red={count > 0}>{count}</span>
+              <span class="mono ctn-cell__value" class:is-red={count > 0}>{count}</span>
               {#if outagesSub(item)}<span class="cell-sub" class:is-red={count > 0}>{outagesSub(item)}</span>{/if}
             </div>
             <div class="ctn-cell">
               <span class="ctn-cell__label">Log matches</span>
-              <span class="mono" class:is-warn={(c?.log_matches_24h ?? 0) >= 3}>{c?.log_matches_24h ?? 0}</span>
+              <span class="mono ctn-cell__value" class:is-warn={(c?.log_matches_24h ?? 0) >= 3}>{c?.log_matches_24h ?? 0}</span>
             </div>
             <div class="ctn-cell ctn-cell--last">
               <span class="ctn-cell__label">Last event</span>
               {#if c?.last_event && c.last_event_at}
-                <span class="ctn-last-event">{c.last_event}</span>
+                <span class="ctn-last-event ctn-cell__value">{c.last_event}</span>
                 <span class="cell-sub">{lastEventDate(item)}</span>
               {:else}
-                <span class="muted">—</span>
+                <span class="muted ctn-cell__value">—</span>
                 <span class="cell-sub">none in 14 days</span>
               {/if}
             </div>

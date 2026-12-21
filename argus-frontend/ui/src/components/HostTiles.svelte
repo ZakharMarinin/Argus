@@ -80,7 +80,7 @@
 <section class="card host-card">
   <div class="card__head">
     <div>
-      <h2 class="card__title">Host{#if host?.hostname} · {host.hostname}{/if}</h2>
+      <h2 class="card__title">{host?.hostname ? `Host · ${host.hostname}` : 'Host'}</h2>
       <p class="card__sub">{subNote}</p>
     </div>
     {#if host}

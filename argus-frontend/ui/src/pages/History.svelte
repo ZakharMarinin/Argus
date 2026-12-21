@@ -119,17 +119,12 @@
     const f = fromParam;
     const to = toParam;
     if (t === 'checks') {
-      latencyRes.reset();
-      dailyRes.reset();
-      incidentsRes.reset();
       loadLatency();
       loadDaily();
       loadIncidentsRange();
     } else if (t === 'logs') {
-      logsRes.reset();
       loadLogs();
     } else if (t === 'outages') {
-      incidentsRes.reset();
       loadIncidentsRange();
     }
     return () => {
@@ -232,17 +227,19 @@
     const data = latencyData;
     if (!data) return [];
     return chartProbes.map((t) => ({
+      id: t.id,
       name: t.name,
       color: targetColor(t.id),
       points: data.series[t.id] ?? [],
     }));
   });
+  const chartTo = $derived(toMs(latencyData?.at) ?? now);
   const chartOption = $derived(
     latencyLineOption({
       series: chartSeries,
       palette: pal,
-      from: now - rangeMs,
-      to: now,
+      from: chartTo - rangeMs,
+      to: chartTo,
       bucketS: latencyData?.bucket_s ?? (bucket === '15m' ? 900 : bucket === '30m' ? 1800 : 3600),
     }),
   );

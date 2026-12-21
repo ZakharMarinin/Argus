@@ -16,19 +16,28 @@
   let chart: ChartInstance | null = null;
   let ready = $state(false);
   let failed = $state(false);
-  let applied = false;
   let observer: ResizeObserver | null = null;
   let alive = true;
 
+  function reducedMotion(): boolean {
+    if (document.documentElement.getAttribute('data-motion') === 'reduced') return true;
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+
   function apply(opt: Record<string, unknown>): void {
     if (!chart) return;
-    const next = {
-      ...opt,
-      animation: !applied,
-      ...(applied ? {} : { animationDuration: 300 }),
-    };
-    chart.setOption(next, { notMerge: true });
-    applied = true;
+    const animate = !reducedMotion();
+    chart.setOption(
+      {
+        ...opt,
+        animation: animate,
+        animationDuration: 350,
+        animationDurationUpdate: 450,
+        animationEasing: 'cubicOut',
+        animationEasingUpdate: 'cubicOut',
+      },
+      { replaceMerge: ['series'] },
+    );
   }
 
   onMount(() => {
@@ -50,7 +59,7 @@
 
   $effect(() => {
     if (!ready) return;
-    // Track option changes and update in place; no re-animation after the first draw.
+    // Merge updates so lines transition smoothly instead of redrawing from scratch.
     apply(option);
   });
 

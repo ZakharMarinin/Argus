@@ -3,6 +3,7 @@ import type { LatencyPoint, LatencySeries, TargetStatus } from '../types';
 import type { Palette } from '../theme';
 
 export interface ChartSeriesInput {
+  id?: string;
   name: string;
   color: string;
   points: LatencyPoint[];
@@ -124,6 +125,7 @@ export function latencyLineOption(opts: {
   const gaps = hasGapShade ? gapRanges(series[0]!.points, bucketS) : [];
 
   const dataSeries = series.map((s, idx) => ({
+    id: s.id ?? s.name,
     name: s.name,
     type: 'line',
     data: lineData(s.points),
@@ -135,7 +137,7 @@ export function latencyLineOption(opts: {
     lineStyle: { width: 1.6, color: s.color },
     itemStyle: { color: s.color },
     emphasis: { disabled: true },
-    ...(idx === 0 && gaps.length > 0
+    ...(idx === 0
       ? {
           markArea: {
             silent: true,
@@ -154,7 +156,6 @@ export function latencyLineOption(opts: {
   }));
 
   return {
-    animation: false,
     grid: { left: 44, right: 16, top: 16, bottom: 26, containLabel: false },
     tooltip: {
       trigger: 'axis',

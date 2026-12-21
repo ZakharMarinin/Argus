@@ -125,12 +125,13 @@
     const idx = colorIndex.get(selectedId) ?? 0;
     return pal.chart[idx % pal.chart.length]!;
   });
+  const latencyTo = $derived(toMs(latencyRes.data?.at) ?? now);
   const latencyOption = $derived(
     latencyLineOption({
-      series: [{ name: selected?.name ?? 'Target', color: lineColor, points: latencyPoints }],
+      series: [{ id: selectedId || 'target', name: selected?.name ?? 'Target', color: lineColor, points: latencyPoints }],
       palette: pal,
-      from: now - 24 * 3600 * 1000,
-      to: now,
+      from: latencyTo - 24 * 3600 * 1000,
+      to: latencyTo,
       bucketS: latencyRes.data?.bucket_s ?? 900,
     }),
   );

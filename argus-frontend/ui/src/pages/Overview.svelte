@@ -285,12 +285,13 @@
     return keys.length === 1 ? d.series[keys[0]!]! : [];
   });
   const latencyPalette = $derived(palette(store.resolvedTheme));
+  const latencyTo = $derived(toMs(latencyData?.at) ?? now);
   const latencyOption = $derived(
     latencyLineOption({
-      series: [{ name: 'All targets', color: latencyPalette.accent, points: latencyPoints }],
+      series: [{ id: 'all', name: 'All targets', color: latencyPalette.accent, points: latencyPoints }],
       palette: latencyPalette,
-      from: now - DAY,
-      to: now,
+      from: latencyTo - DAY,
+      to: latencyTo,
       bucketS: latencyData?.bucket_s ?? 900,
     }),
   );

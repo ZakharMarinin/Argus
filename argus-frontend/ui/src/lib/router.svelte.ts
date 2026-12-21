@@ -48,10 +48,12 @@ export function navigate(to: string, opts: { replace?: boolean } = {}): void {
   if (typeof history === 'undefined') return;
   const current = nav.path + nav.search;
   if (to === current) return;
+  const path = to.split(/[?#]/, 1)[0] || '/';
+  const pathChanged = path !== nav.path;
   if (opts.replace) history.replaceState(null, '', to);
   else history.pushState(null, '', to);
   sync();
-  if (typeof window !== 'undefined') window.scrollTo({ top: 0 });
+  if (pathChanged && typeof window !== 'undefined') window.scrollTo({ top: 0 });
 }
 
 export function href(path: string, query?: Record<string, string | number | null | undefined>): string {

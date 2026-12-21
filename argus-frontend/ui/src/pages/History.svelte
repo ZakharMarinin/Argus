@@ -740,7 +740,7 @@
                 {#each dailyDays as day (day.date)}
                   {@const dayStart = dayStartFromKey(day.date)}
                   <span class="uptime-days__head" class:is-today={!day.closed} title={day.closed ? day.date : `${day.date} · today, still counting`}>
-                    {weekdayShort(dayStart)} {Number(day.date.slice(8, 10))}
+                    <span class="uptime-days__weekday">{weekdayShort(dayStart)}</span> {Number(day.date.slice(8, 10))}
                   </span>
                 {/each}
               </div>

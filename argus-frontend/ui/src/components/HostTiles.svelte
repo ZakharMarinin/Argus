@@ -45,6 +45,14 @@
     return 'idle';
   }
 
+  function meterTone(m: HostMetric | null): 'ok' | 'amber' | 'red' | 'idle' {
+    if (!m) return 'idle';
+    if (m.level === 'critical') return 'red';
+    if (m.level === 'warning') return 'amber';
+    if (m.level === 'ok') return 'ok';
+    return 'idle';
+  }
+
   function tileCaption(name: 'cpu' | 'memory' | 'disk', m: HostMetric | null): string {
     if (!m) return 'not readable on this host';
     if (name === 'cpu') return 'shown for context · never alerts';
@@ -96,7 +104,7 @@
           </div>
           <div class="host-tile__value tone-{levelTone(m)}">{m ? fmtPercentValue(m.percent) : '—'}</div>
           <div class="meter" aria-hidden="true">
-            <div class="meter__fill tone-bg-{levelTone(m)}" style={`width:${pct}%`}></div>
+            <div class="meter__fill tone-bg-{meterTone(m)}" style={`width:${pct}%`}></div>
             {#if item.name !== 'cpu' && critPct != null}
               <span class="meter__tick" style={`left:${Math.max(0, Math.min(100, critPct))}%`}></span>
             {/if}

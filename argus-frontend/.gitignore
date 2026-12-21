@@ -2,3 +2,6 @@
 /config.yaml
 .env
 CLAUDE.md
+/ui/node_modules
+/ui/dist/*
+!/ui/dist/index.html

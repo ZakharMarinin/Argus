@@ -13,7 +13,17 @@ func (uc *UseCase) SaveProbe(ctx context.Context, probe *entity.Probe) (*entity.
 }
 
 func (uc *UseCase) SaveProbes(ctx context.Context, probes []*entity.Probe) ([]*entity.Probe, error) {
-	return uc.db.SaveProbes(ctx, probes)
+	saved, err := uc.db.SaveProbes(ctx, probes)
+	if err == nil {
+		changed := make([]string, 0, len(probes))
+		for _, probe := range probes {
+			changed = append(changed, probe.TargetID.String())
+		}
+
+		uc.publish("probes", map[string]any{"at": time.Now().UTC(), "changed": changed})
+	}
+
+	return saved, err
 }
 
 func (uc *UseCase) DeleteProbe(ctx context.Context, id int) (int, error) {

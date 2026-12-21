@@ -15,6 +15,9 @@ func (uc *UseCase) SaveLogMatch(ctx context.Context, logMatch *entity.LogMatch) 
 	}
 
 	saved, err := uc.db.SaveLogMatch(ctx, logMatch)
+	if err == nil {
+		uc.publish("log_match", map[string]any{"target_id": logMatch.TargetID.String()})
+	}
 
 	return saved, wrapErr(op, err)
 }

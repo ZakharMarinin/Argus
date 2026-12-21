@@ -21,6 +21,12 @@ func (uc *UseCase) CreateEvent(ctx context.Context, event *entity.ContainerEvent
 	}
 
 	created, err := uc.db.CreateEvent(ctx, event)
+	if err == nil {
+		uc.publish("docker", map[string]any{
+			"target_id": created.TargetID.String(),
+			"event":     string(created.Event),
+		})
+	}
 
 	return created, wrapErr(op, err)
 }

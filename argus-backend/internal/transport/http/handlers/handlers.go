@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"argus-collector/internal/domain/entity"
+	"argus-collector/internal/stream"
 	"context"
 	"errors"
 	"log/slog"
@@ -52,12 +53,28 @@ type HostReader interface {
 type Handler struct {
 	log      *slog.Logger
 	uc       UseCase
+	insights InsightReader
 	host     HostReader
 	settings entity.Settings
+	events   *stream.Hub
 }
 
-func NewHandler(log *slog.Logger, uc UseCase, host HostReader, settings entity.Settings) *Handler {
-	return &Handler{log: log, uc: uc, host: host, settings: settings}
+func NewHandler(
+	log *slog.Logger,
+	uc UseCase,
+	insights InsightReader,
+	host HostReader,
+	settings entity.Settings,
+	events *stream.Hub,
+) *Handler {
+	return &Handler{
+		log:      log,
+		uc:       uc,
+		insights: insights,
+		host:     host,
+		settings: settings,
+		events:   events,
+	}
 }
 
 func parsePagination(r *http.Request) (limit uint64, offset int) {

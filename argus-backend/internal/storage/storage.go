@@ -19,6 +19,7 @@ type Storage struct {
 	*EventRepository
 	*AlertRepository
 	*LogMatchRepository
+	*InsightRepository
 }
 
 func NewStorage(ctx context.Context, cfg *config.Config) (*Storage, error) {
@@ -41,6 +42,7 @@ func NewStorage(ctx context.Context, cfg *config.Config) (*Storage, error) {
 		EventRepository:    &EventRepository{db: db},
 		AlertRepository:    &AlertRepository{db: db},
 		LogMatchRepository: &LogMatchRepository{db: db},
+		InsightRepository:  &InsightRepository{db: db},
 	}, nil
 }
 

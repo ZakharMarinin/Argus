@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"argus-collector/internal/domain/entity"
+	"argus-collector/internal/insight"
 	"argus-collector/response"
 	"context"
 	"net/http"
@@ -62,8 +63,18 @@ func (h *Handler) GetListEvents(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	labelEvents(events)
 	w.Header().Set("Content-Type", "application/json")
 	render.JSON(w, r, events)
+}
+
+// labelEvents adds counts_as to every event without reordering the response.
+func labelEvents(events []*entity.ContainerEvent) {
+	planned := insight.PlannedDieEvents(events)
+
+	for _, event := range events {
+		event.CountsAs = insight.CountsAs(event, planned[event])
+	}
 }
 
 // GetEvent godoc

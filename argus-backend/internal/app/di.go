@@ -3,7 +3,9 @@ package app
 import (
 	"argus-collector/internal/config"
 	"argus-collector/internal/domain/entity"
+	"argus-collector/internal/insight"
 	"argus-collector/internal/storage"
+	"argus-collector/internal/stream"
 	"argus-collector/internal/transport/http/handlers"
 	"argus-collector/internal/transport/http/router"
 	"argus-collector/internal/usecase"
@@ -15,6 +17,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/moby/moby/client"
@@ -33,7 +36,9 @@ type Container struct {
 	host         *host.Sampler
 	hostName     string
 	uc           *usecase.UseCase
+	insights     *usecase.Insights
 	db           *storage.Storage
+	hub          *stream.Hub
 	starts       chan string
 }
 
@@ -142,11 +147,60 @@ func (c *Container) Handler(ctx context.Context) (*handlers.Handler, error) {
 			return nil, err
 		}
 
-		c.handlers = handlers.NewHandler(c.log, uc, sampler, entity.Settings{FailureThreshold: c.cfg.Prober.FailureThreshold})
+		insights, err := c.Insights(ctx)
+		if err != nil {
+			return nil, err
+		}
+
+		c.handlers = handlers.NewHandler(c.log, uc, insights, sampler, c.settings(), c.Hub())
 		router.Router(c.log, c.Router(), c.handlers)
 	}
 
 	return c.handlers, nil
+}
+
+func (c *Container) Insights(ctx context.Context) (*usecase.Insights, error) {
+	if c.insights == nil {
+		db, err := c.DB(ctx)
+		if err != nil {
+			return nil, err
+		}
+
+		proberSvc, err := c.Prober(ctx)
+		if err != nil {
+			return nil, err
+		}
+
+		c.insights = usecase.NewInsights(db, proberSvc, c.cfg.Prober.FailureThreshold, time.Now)
+	}
+
+	return c.insights, nil
+}
+
+func (c *Container) Hub() *stream.Hub {
+	if c.hub == nil {
+		c.hub = stream.NewHub()
+	}
+
+	return c.hub
+}
+
+func (c *Container) settings() entity.Settings {
+	return entity.Settings{
+		FailureThreshold:  c.cfg.Prober.FailureThreshold,
+		ProbeIntervalS:    int(c.cfg.Prober.ProbeInterval / time.Second),
+		ProbeTimeoutS:     int(c.cfg.Prober.ProbeTimeout / time.Second),
+		HostIntervalS:     int(c.cfg.Host.Interval / time.Second),
+		HostWarningPct:    c.cfg.Host.Warning,
+		HostCriticalPct:   c.cfg.Host.Critical,
+		HostConsecutive:   c.cfg.Host.Consecutive,
+		CrashLoopRestarts: c.cfg.Watcher.CrashLoopRestarts,
+		CrashLoopWindowS:  int(c.cfg.Watcher.CrashLoopWindow / time.Second),
+		AlertCooldownS:    int(c.cfg.Telegram.Cooldown / time.Second),
+		RetentionS:        int(c.cfg.Retention.Keep / time.Second),
+		PlannedStopGraceS: int(insight.PlannedStopGrace / time.Second),
+		CrashWindowS:      int(insight.CrashWindow / time.Second),
+	}
 }
 
 func (c *Container) Host(ctx context.Context) (*host.Sampler, error) {
@@ -198,6 +252,7 @@ func (c *Container) UseCase(ctx context.Context) (*usecase.UseCase, error) {
 		}
 
 		c.uc = usecase.NewUseCase(db)
+		c.uc.SetPublisher(c.Hub())
 	}
 
 	return c.uc, nil

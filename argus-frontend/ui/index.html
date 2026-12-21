@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-theme-mode="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Argus</title>
+    <link rel="icon" href="/img/argus-logo-128.png" />
+    <script>
+      (function () {
+        var root = document.documentElement;
+        var media = window.matchMedia('(prefers-color-scheme: dark)');
+        var mode = 'dark';
+        try {
+          mode = localStorage.getItem('argus:theme') || 'dark';
+        } catch (e) {}
+        if (mode !== 'light' && mode !== 'system') mode = 'dark';
+        var resolved = mode === 'system' ? (media.matches ? 'dark' : 'light') : mode;
+        root.setAttribute('data-theme', resolved);
+        root.setAttribute('data-theme-mode', mode);
+        if (mode === 'system') {
+          media.addEventListener('change', function () {
+            root.setAttribute('data-theme', media.matches ? 'dark' : 'light');
+          });
+        }
+      })();
+    </script>
+    <script type="module" src="/src/main.ts"></script>
+  </head>
+  <body>
+    <div id="app"></div>
+  </body>
+</html>

@@ -61,8 +61,8 @@
     return ['checks', 'host', 'logs', 'outages'].includes(raw) ? raw : 'checks';
   });
   const range = $derived.by(() => {
-    const raw = queryParam('range', '7d');
-    return raw === '24h' || raw === '14d' ? raw : '7d';
+    const raw = queryParam('range', '24h');
+    return raw === '7d' || raw === '14d' ? raw : '24h';
   });
   const rangeMs = $derived(range === '24h' ? 86400_000 : range === '14d' ? 14 * 86400_000 : 7 * 86400_000);
   const days = $derived(range === '24h' ? 1 : range === '14d' ? 14 : 7);
@@ -199,7 +199,7 @@
     );
   }
   function setRange(next: '24h' | '7d' | '14d'): void {
-    setQuery({ range: next === '7d' ? null : next, from: null, to: null }, '/history');
+    setQuery({ range: next === '24h' ? null : next, from: null, to: null }, '/history');
   }
   function toggleTarget(id: string): void {
     const current = new Set(selectedIds ?? probes.map((t) => t.id));

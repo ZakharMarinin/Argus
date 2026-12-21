@@ -241,6 +241,21 @@
   function clearInterval(): void {
     setQuery({ from: null, to: null }, '/history');
   }
+  function positionPicker(): void {
+    requestAnimationFrame(() => {
+      const details = pickerEl;
+      const menu = details?.querySelector<HTMLElement>('.picker__menu');
+      if (!details || !menu) return;
+      menu.style.left = '0px';
+      const menuRect = menu.getBoundingClientRect();
+      const detailsLeft = details.getBoundingClientRect().left;
+      const overflowRight = menuRect.right - (window.innerWidth - 12);
+      if (overflowRight > 0) {
+        const minLeft = 12 - detailsLeft;
+        menu.style.left = `${Math.max(minLeft, -overflowRight)}px`;
+      }
+    });
+  }
 
   // ------------------------------------------------------------- derived --
 
@@ -533,7 +548,11 @@
         <div class="filter-group">
           <span class="filter-label">Targets</span>
           <button type="button" class="seg-btn" class:is-active={selectedIds == null} onclick={clearTargets}>All targets</button>
-          <details class="picker" bind:this={pickerEl}>
+          <details
+            class="picker"
+            bind:this={pickerEl}
+            ontoggle={(e) => { if ((e.currentTarget as HTMLDetailsElement).open) positionPicker(); }}
+          >
             <summary class="seg-btn" class:is-active={selectedIds != null}>
               Pick…{#if selectedIds} ({selectedIds.length}){/if}
             </summary>

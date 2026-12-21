@@ -44,6 +44,10 @@
   let hiddenIds = $state<string[]>([]);
   let logsLimit = $state(100);
   let timers: Record<string, ReturnType<typeof setTimeout>> = {};
+  let pickerEl: HTMLDetailsElement | undefined = $state();
+  let daysScrollEl: HTMLDivElement | undefined = $state();
+  let daysScrollKey = '';
+  const tabEls: Record<string, HTMLAnchorElement | undefined> = {};
 
   const now = $derived(store.now);
   const targets = $derived(store.status.data?.targets ?? []);
@@ -70,6 +74,7 @@
   const selectedIds = $derived.by(() => {
     const raw = targetsParam.trim();
     if (!raw) return null;
+    if (raw === 'none') return [];
     const known = new Set(probes.map((t) => t.id));
     const ids = raw.split(',').filter((id) => known.has(id));
     return ids.length > 0 ? ids : null;
@@ -201,11 +206,28 @@
     if (current.has(id)) current.delete(id);
     else current.add(id);
     const next = [...current];
-    if (next.length === 0 || next.length === probes.length) {
+    if (next.length === 0) {
+      setQuery({ targets: 'none' }, '/history');
+    } else if (next.length === probes.length) {
       setQuery({ targets: null }, '/history');
     } else {
       setQuery({ targets: next.join(',') }, '/history');
     }
+  }
+  function onTabKey(e: KeyboardEvent, idx: number): void {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft' && e.key !== 'Home' && e.key !== 'End') return;
+    e.preventDefault();
+    const nextIdx =
+      e.key === 'ArrowRight'
+        ? (idx + 1) % tabs.length
+        : e.key === 'ArrowLeft'
+          ? (idx - 1 + tabs.length) % tabs.length
+          : e.key === 'Home'
+            ? 0
+            : tabs.length - 1;
+    const nextTab = tabs[nextIdx]!;
+    tabEls[nextTab.key]?.focus();
+    setTab(nextTab.key);
   }
   function clearTargets(): void {
     setQuery({ targets: null }, '/history');
@@ -296,6 +318,21 @@
       }),
     ),
   );
+
+  $effect(() => {
+    const list = dailyDays;
+    if (tab !== 'checks') {
+      daysScrollKey = '';
+      return;
+    }
+    if (list.length === 0 || !daysScrollEl) return;
+    const key = `${range}:${list[0]!.date}:${list[list.length - 1]!.date}`;
+    if (daysScrollKey === key) return;
+    daysScrollKey = key;
+    requestAnimationFrame(() => {
+      if (daysScrollEl) daysScrollEl.scrollLeft = daysScrollEl.scrollWidth;
+    });
+  });
 
   function worstTone(worst: string | undefined, checks: number): string {
     if (!worst || worst === 'no_data' || worst === 'none' || checks === 0) return 'none';
@@ -430,6 +467,15 @@
 
 </script>
 
+<svelte:window
+  onkeydown={(e) => { if (e.key === 'Escape' && pickerEl?.open) pickerEl.open = false; }}
+  onclick={(e) => {
+    if (!pickerEl?.open) return;
+    if (e.target instanceof Node && pickerEl.contains(e.target)) return;
+    pickerEl.open = false;
+  }}
+/>
+
 {#if showSkeleton}
   <div class="page-head">
     <div class="sk sk--line" style="width:140px;height:30px"></div>
@@ -438,10 +484,17 @@
   <div class="sk sk--line" style="width:360px;height:20px;margin-bottom:16px"></div>
   <div class="card sk-card"><div class="sk-row">{#each Array(4) as _, i (i)}<div style="flex:1"><div class="sk sk--line" style="width:50%"></div><div class="sk sk--line" style="width:40%;height:24px;margin-top:10px"></div><div class="sk sk--line" style="width:70%"></div></div>{/each}</div></div>
   <div class="card sk-card" style="margin-top:16px;height:320px"><div class="sk sk--line" style="width:180px"></div><div class="sk sk--block" style="width:100%;height:220px;margin-top:18px"></div></div>
+{:else if store.status.error && !store.status.data}
+  <div class="page-head"><h1>History</h1></div>
+  <section class="card empty-card">
+    <Icon name="alert-circle" size={20} />
+    <div><h2>Couldn't load history</h2><p class="muted">{store.status.error}</p></div>
+    <button type="button" class="btn btn--ghost" onclick={() => store.loadStatus()}>Retry</button>
+  </section>
 {:else}
   <div class="page-head">
     <h1>History</h1>
-    <p class="page-head__sub">{#if settings?.retention_s}Kept {Math.round((settings.retention_s ?? 0) / 86400)} days · {/if}a chart line never has more than ~340 points; longer ranges use wider buckets</p>
+    <p class="page-head__sub">{#if settings?.retention_s}Kept {Math.round((settings.retention_s ?? 0) / 86400)} days ·{' '}{/if}a chart line never has more than ~340 points; longer ranges use wider buckets</p>
   </div>
 
   <div class="tabs" role="tablist" aria-label="History sections">
@@ -451,7 +504,10 @@
         class:is-active={tab === t.key}
         role="tab"
         aria-selected={tab === t.key}
+        tabindex={tab === t.key ? 0 : -1}
         href="/history"
+        bind:this={tabEls[t.key]}
+        onkeydown={(e) => onTabKey(e, tabs.findIndex((item) => item.key === t.key))}
         onclick={(e) => {
           e.preventDefault();
           setTab(t.key);
@@ -477,7 +533,7 @@
         <div class="filter-group">
           <span class="filter-label">Targets</span>
           <button type="button" class="seg-btn" class:is-active={selectedIds == null} onclick={clearTargets}>All targets</button>
-          <details class="picker">
+          <details class="picker" bind:this={pickerEl}>
             <summary class="seg-btn" class:is-active={selectedIds != null}>
               Pick…{#if selectedIds} ({selectedIds.length}){/if}
             </summary>
@@ -561,7 +617,7 @@
             {:else if !incidentsRes.data}
               loading…
             {:else if openIncidents.length > 0}
-              {openIncidents.length} still going{#if openNames} · {openNames}{/if}
+              {openIncidents.length} still going{#if openNames}{' · '}{openNames}{/if}
             {:else if closedIncidents.length > 0}
               {closedIncidents.length} closed
             {:else}
@@ -617,17 +673,21 @@
                 onclick={() => toggleHidden(t.id)}
               >
                 <span class="legend-dash" style={`background:${targetColor(t.id)}`}></span>
-                {t.name}
+                <span class="legend-toggle__name">{t.name}</span>
               </button>
             {/each}
           </div>
         </div>
         {#if latencyRes.error && !latencyRes.data}
           <div class="inline-error">Couldn't load response time · <button type="button" class="link link--button" onclick={loadLatency}>Retry</button></div>
-        {:else if chartSeries.length === 0 || selectedProbes.length === 0}
+        {:else if latencyRes.loading && !latencyRes.data}
+          <div class="empty-note">Loading response time…</div>
+        {:else if selectedProbes.length === 0}
           <div class="empty-note">No targets selected, or no checks in this range.</div>
         {:else if chartProbes.length === 0}
           <div class="empty-note">All targets are hidden by the legend. Click a target to show its line.</div>
+        {:else if !latencyData}
+          <div class="empty-note">Loading response time…</div>
         {:else}
           <EChart option={chartOption} height={280} ariaLabel="p95 response time per target" />
           <div class="chart-note">A gap means no checks or only failed checks — never zero latency. Click a target in the legend to hide or show its line.</div>
@@ -654,7 +714,7 @@
         {:else if dailyDays.length === 0}
           <div class="empty-note">No daily uptime recorded for this range.</div>
         {:else}
-          <div class="uptime-days-scroll">
+          <div class="uptime-days-scroll" bind:this={daysScrollEl}>
             <div class="uptime-days" style={`--days:${dailyDays.length}`}>
               <div class="uptime-days__row uptime-days__row--head">
                 <span></span>
@@ -669,7 +729,7 @@
                 <div class="uptime-days__row">
                   <span class="uptime-days__name">
                     <span class="legend-dash" style={`background:${targetColor(t.id)}`}></span>
-                    {t.name}
+                    <span class="uptime-days__name-text">{t.name}</span>
                   </span>
                   {#each dailyDays as day (day.date)}
                     {@const cell = day.targets?.[t.id]}
@@ -691,7 +751,7 @@
               {@const ds = dayStartFromKey(todayDay.date)}
               {weekdayShort(ds)} {Number(todayDay.date.slice(8, 10))} runs until {clock(now)}.
             {/if}
-            Hours without checks are left out of the percentage, not counted as up.{#if anyNoData} Days or hours with no checks show — and a grey cell.{/if}
+            Hours without checks are left out of the percentage, not counted as up.{#if anyNoData}{' '}Days or hours with no checks show — and a grey cell.{/if}
           </div>
         {/if}
       </section>
@@ -770,7 +830,7 @@
           <strong class="stat__value" class:is-red={outageStats.count > 0}>{outageStats.count}</strong>
           <span class="stat__sub">
             {#if outageStats.open > 0}
-              {outageStats.open} ongoing{#if outageStats.openNames} · {outageStats.openNames}{/if}
+              {outageStats.open} ongoing{#if outageStats.openNames}{' · '}{outageStats.openNames}{/if}
             {:else if outageStats.planned > 0}
               {outageStats.planned} planned excluded
             {:else}
@@ -809,7 +869,7 @@
             <h2 class="card__title">Outages</h2>
             <p class="card__sub">
               targets and containers together, newest first
-              {#if fromToLabel}· {fromToLabel}{/if}
+              {#if fromToLabel}{' · '}{fromToLabel}{/if}
             </p>
           </div>
         </div>

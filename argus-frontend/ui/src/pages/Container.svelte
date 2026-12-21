@@ -3,6 +3,7 @@
   import { api } from '../lib/api';
   import {
     clock,
+    dayMonth,
     dayMonthLong,
     durationExact,
     elapsedLong,
@@ -99,7 +100,10 @@
   });
 
   const crashTime = $derived(toMs(recentClosed?.started_at) ?? toMs(c?.last_event_at));
-  const exitTime = $derived(toMs(latestOpen?.started_at) ?? toMs(c?.last_event_at));
+  const exitTime = $derived(
+    toMs(latestOpen?.started_at) ??
+      (c?.last_event === 'die' || c?.last_event === 'oom' || c?.last_event === 'kill' ? toMs(c.last_event_at) : null),
+  );
 
   const whatTitle = $derived.by(() => {
     if (crashLoop) return `Crashed ${plural(crashes, 'time')} in 15 min`;
@@ -311,6 +315,12 @@
     const m = /exitCode=(\d+)/.exec(details);
     return m ? m[1]! : null;
   }
+  function eventTime(at: string): string {
+    const ms = toMs(at);
+    if (ms == null) return '—';
+    const sameDay = new Date(ms).toDateString() === new Date(now).toDateString();
+    return sameDay ? clock(ms, true) : `${dayMonth(ms)} ${clock(ms, true)}`;
+  }
   function describeEvent(e: EventRow): string {
     const code = parseExitCode(e.details);
     const ca = e.counts_as;
@@ -401,13 +411,13 @@
           {/if}
         </div>
         <p class="page-head__sub mono">
-          {#if c?.image}{c.image}{/if}{#if c?.image && upFor} · {/if}{#if upFor}up {upFor}{/if}{#if target.created_at}{c?.image || upFor ? ' · ' : ''}watched since {dayMonthLong(toMs(target.created_at) ?? now)}{/if}
+          {#if c?.image}{c.image}{/if}{#if c?.image && upFor}{' · '}{/if}{#if upFor}up {upFor}{/if}{#if target.created_at}{c?.image || upFor ? ' · ' : ''}watched since {dayMonthLong(toMs(target.created_at) ?? now)}{/if}
         </p>
       </div>
       <div class="container-head__actions">
         {#if probe}
           <a class="btn btn--ghost btn--sm" href={`/uptime/${encodeURIComponent(probe.name)}`} data-link>
-            <Icon name="activity" size={14} /> Uptime check{#if probeUptime} · {probeUptime}{/if}
+            <Icon name="activity" size={14} /> Uptime check{#if probeUptime}{' · '}{probeUptime}{/if}
           </a>
         {/if}
         <a class="btn btn--ghost btn--sm" href={`/alerts?source=container&target=${encodeURIComponent(name)}&range=24h`} data-link>
@@ -553,7 +563,7 @@
             <div class="event-list">
               {#each filteredEvents as e (e.id)}
                 <div class="event-row" title={e.details || undefined}>
-                  <span class="event-row__time mono">{clock(e.created_at, true)}</span>
+                  <span class="event-row__time mono">{eventTime(e.created_at)}</span>
                   <span class="event-pill event--{e.event}">{e.event}</span>
                   <span class="event-row__text">{describeEvent(e)}</span>
                 </div>
@@ -581,14 +591,14 @@
               <dt>Crashes · 15 min</dt>
               <dd class:tone-amber={recovering} class:tone-red={crashLoop}>
                 {crashes}
-                {#if recovering && clearedAt}· clears {clearedAt}{/if}
-                {#if crashLoop}· crash loop{/if}
+                {#if recovering && clearedAt}{' · '}clears {clearedAt}{/if}
+                {#if crashLoop}{' · '}crash loop{/if}
               </dd>
             </div>
             <div><dt>Log matches · 24h</dt><dd class:tone-amber={logCount >= 3}>{logCount}</dd></div>
             <div>
               <dt>Last event</dt>
-              <dd class="mono">{c?.last_event ?? '—'}{#if c?.last_event_at} · {clock(c.last_event_at, true)}{/if}</dd>
+              <dd class="mono">{c?.last_event ?? '—'}{#if c?.last_event_at}{' · '}{eventTime(c.last_event_at)}{/if}</dd>
             </div>
             <div><dt>Watched since</dt><dd>{target.created_at ? dayMonthLong(toMs(target.created_at) ?? now) : '—'}</dd></div>
           </dl>

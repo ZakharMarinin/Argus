@@ -18,6 +18,7 @@ import {
 } from './attention';
 import {
   alertSource,
+  containerSummaryItem,
   containersSummary,
   deliveryStatus,
   groupAlerts,
@@ -512,6 +513,14 @@ describe('summaries', () => {
     expect(items[2]!.percent).toBeNull();
     expect(items[2]!.caption).toBe('waiting for first check');
     expect(items[3]!.caption).toBe('back up ' + clock(NOW - 4 * MIN));
+  });
+
+  test('unknown container state is not reported as running', () => {
+    const hidden = container({ id: 'c1', name: 'hidden', status: 'unknown' }, { state: 'unknown', last_event: null, last_event_at: null });
+    const item = containerSummaryItem(hidden, new Map(), NOW);
+    expect(item.stateLabel).toBe('no events yet');
+    expect(item.pillLabel).toBe('unknown');
+    expect(item.reason).toBe('');
   });
 
   test('containers sort: exited, crash loop, recovering, noisy, check-down, quiet; 4 rows + stack', () => {

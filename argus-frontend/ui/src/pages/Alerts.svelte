@@ -134,7 +134,9 @@
 
   let showSkeleton = $state(false);
   $effect(() => {
-    const loading = !alertsRes.data && !alertsRes.error;
+    const loading =
+      (!store.status.loaded && !store.status.data && !store.status.error) ||
+      (!alertsRes.data && !alertsRes.error);
     if (!loading) {
       showSkeleton = false;
       return;
@@ -208,30 +210,32 @@
   }
 </script>
 
-{#if store.status.error && !store.status.data && !showSkeleton && !alertsRes.data}
+{#if store.status.error && !store.status.data}
   <div class="page-head"><h1>Alerts</h1></div>
   <section class="card empty-card">
     <Icon name="alert-circle" size={20} />
     <div><h2>Couldn't load alerts</h2><p class="muted">{store.status.error}</p></div>
     <button type="button" class="btn btn--ghost" onclick={() => { void store.loadStatus(); void loadAlerts(); }}>Retry</button>
   </section>
-{:else if showSkeleton && !alertsRes.data}
-  <div class="page-head">
-    <div class="sk sk--line" style="width:140px;height:30px"></div>
-    <div class="sk sk--line" style="width:460px;height:14px;margin-top:10px"></div>
-  </div>
-  <div class="card sk-card">
-    <div class="sk-row" style="justify-content:space-between"><div class="sk sk--line" style="width:420px;height:34px"></div><div class="sk sk--line" style="width:280px;height:18px"></div></div>
-    {#each Array(6) as _, i (i)}
-      <div class="sk sk--line" style="width:100%;margin-top:18px"></div>
-    {/each}
-  </div>
+{:else if (!store.status.loaded && !store.status.data) || (!alertsRes.data && !alertsRes.error)}
+  {#if showSkeleton}
+    <div class="page-head">
+      <div class="sk sk--line" style="width:140px;height:30px"></div>
+      <div class="sk sk--line" style="width:460px;height:14px;margin-top:10px"></div>
+    </div>
+    <div class="card sk-card">
+      <div class="sk-row" style="justify-content:space-between"><div class="sk sk--line" style="width:420px;height:34px"></div><div class="sk sk--line" style="width:280px;height:18px"></div></div>
+      {#each Array(6) as _, i (i)}
+        <div class="sk sk--line" style="width:100%;margin-top:18px"></div>
+      {/each}
+    </div>
+  {/if}
 {:else}
   <div class="page-head alerts-head">
     <div>
       <h1>Alerts</h1>
       <p class="page-head__sub">
-        Everything the collector raised{#if store.settings?.retention_s} · kept {Math.round(store.settings.retention_s / 86400)} days{/if}{#if store.settings?.alert_cooldown_s} · sent to Telegram with a {Math.floor(store.settings.alert_cooldown_s / 60)} min cooldown per source{/if}
+        Everything the collector raised{#if store.settings?.retention_s}{' · '}kept {Math.round(store.settings.retention_s / 86400)} days{/if}{#if store.settings?.alert_cooldown_s}{' · '}sent to Telegram with a {Math.floor(store.settings.alert_cooldown_s / 60)} min cooldown per source{/if}
       </p>
     </div>
     <div class="alert-summary" aria-label="Alert counts in the selected range">
@@ -310,8 +314,8 @@
     {:else if pageItems.length === 0}
       <div class="empty-block">
         <Icon name="bell" size={20} />
-        <h3>No alerts match these filters</h3>
-        <p class="muted">Try a wider range or clear a filter.</p>
+        <h3>{allAlerts.length === 0 ? 'No alerts yet' : 'No alerts match these filters'}</h3>
+        <p class="muted">{allAlerts.length === 0 ? 'The collector will list new alerts here.' : 'Try a wider range or clear a filter.'}</p>
         {#if source !== 'all' || severity !== 'all' || range !== '24h' || targetFilter}
           <button type="button" class="btn btn--ghost btn--sm" onclick={() => setQuery({ source: null, severity: null, range: null, target: null, page: null }, '/alerts')}>Clear filters</button>
         {/if}

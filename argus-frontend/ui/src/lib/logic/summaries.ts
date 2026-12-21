@@ -165,18 +165,14 @@ export function containerSummaryItem(
       ? toMs(latestClosed.started_at) ?? lastEventAt
       : lastEventAt;
 
+  const noEvents = (state === '' || state === 'unknown') && (c?.last_event == null || c?.last_event === '');
   let reason = '';
   let reasonTone: ContainerSummaryItem['reasonTone'] = 'neutral';
   let featureRank = 5;
-  let stateLabel = 'running';
+  let stateLabel = noEvents ? 'no events yet' : state === 'unknown' || state === '' ? 'unknown' : 'running';
   let stateTone: ContainerSummaryItem['stateTone'] = 'idle';
-  let pillLabel = 'running';
+  let pillLabel = state === 'unknown' || state === '' ? 'unknown' : 'running';
   let pillTone: ContainerSummaryItem['pillTone'] = 'idle';
-
-  if (state === '' && (c?.last_event == null || c?.last_event === '')) {
-    stateLabel = 'no events yet';
-    stateTone = 'idle';
-  }
 
   if (exited) {
     featureRank = 0;
@@ -213,7 +209,7 @@ export function containerSummaryItem(
     featureRank = 4;
     reason = 'its check is down';
     reasonTone = 'red';
-  } else if (state === '' && (c?.last_event == null || c?.last_event === '')) {
+  } else if (noEvents) {
     reason = '';
   }
 

@@ -80,6 +80,15 @@ async function errorFromResponse(res: Response): Promise<ApiError> {
   return new ApiError(res.status, message);
 }
 
+async function readJson<T>(res: Response): Promise<T> {
+  try {
+    return (await res.json()) as T;
+  } catch (error) {
+    if (error instanceof Error && error.name === 'AbortError') throw error;
+    throw new ApiError(res.status, 'Collector returned an invalid response');
+  }
+}
+
 async function requestJson<T>(
   path: string,
   query?: Record<string, string | number | boolean | null | undefined>,
@@ -91,7 +100,7 @@ async function requestJson<T>(
   });
   if (!res.ok) throw await errorFromResponse(res);
   contactSink?.();
-  const data = (await res.json()) as T;
+  const data = await readJson<T>(res);
   const at = (data as { at?: unknown } | null)?.at;
   if (typeof at === 'string') atSink?.(at);
   return data;
@@ -108,7 +117,7 @@ async function requestPage<T>(
   });
   if (!res.ok) throw await errorFromResponse(res);
   contactSink?.();
-  const items = (await res.json()) as T[];
+  const items = await readJson<T[]>(res);
   const header = res.headers.get('X-Total-Count');
   const parsed = header != null ? Number.parseInt(header, 10) : NaN;
   const total = Number.isFinite(parsed) ? parsed : items.length;

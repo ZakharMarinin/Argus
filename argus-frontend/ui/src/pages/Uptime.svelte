@@ -41,6 +41,8 @@
   let confirmOpen = $state(false);
   let deleting = $state(false);
   let reloadTimers: Record<string, ReturnType<typeof setTimeout>> = {};
+  let detailEl: HTMLElement | undefined = $state();
+  let scrollToDetail = $state(false);
 
   const now = $derived(store.now);
   const targets = $derived(store.status.data?.targets ?? []);
@@ -212,6 +214,13 @@
   });
 
   $effect(() => {
+    void selectedId;
+    if (!scrollToDetail) return;
+    scrollToDetail = false;
+    requestAnimationFrame(() => detailEl?.scrollIntoView({ block: 'start' }));
+  });
+
+  $effect(() => {
     return store.onLive((evt) => {
       const id = selectedId;
       if (!id) return;
@@ -303,7 +312,7 @@
   <div class="page-head">
     <h1>Uptime</h1>
     <p class="page-head__sub">
-      HTTP checks on {probes.length} {probes.length === 1 ? 'target' : 'targets'}{#if store.settings?.retention_s} · history kept {Math.round(store.settings.retention_s / 86400)} days{/if}
+      HTTP checks on {probes.length} {probes.length === 1 ? 'target' : 'targets'}{#if store.settings?.retention_s}{' · '}history kept {Math.round(store.settings.retention_s / 86400)} days{/if}
     </p>
   </div>
 
@@ -331,6 +340,11 @@
               href={`/uptime/${encodeURIComponent(item.target.name)}`}
               data-link
               aria-current={item.target.id === selectedId ? 'page' : undefined}
+              onclick={() => {
+                if (item.target.id !== selectedId && typeof window !== 'undefined' && window.matchMedia('(max-width: 1100px)').matches) {
+                  scrollToDetail = true;
+                }
+              }}
             >
               <span class="status-dot tone-dot-{item.tone}"></span>
               <span class="uptime-list__text">
@@ -359,7 +373,7 @@
           <a class="btn btn--ghost" href="/uptime" data-link>Back to Uptime</a>
         </section>
       {:else if selected}
-        <section class="card uptime-detail">
+        <section class="card uptime-detail" bind:this={detailEl}>
           <div class="uptime-detail__head">
             <div class="uptime-detail__lead">
               <div class="uptime-title">
@@ -397,6 +411,10 @@
             </div>
           {/if}
 
+          {#if dailyRes.error && !dailyRes.data}
+            <div class="inline-error">Couldn't load 7 / 14 day uptime · <button type="button" class="link link--button" onclick={() => selectedId && loadDaily(selectedId)}>Retry</button></div>
+          {/if}
+
           <div class="stat-grid stat-grid--4">
             <div class="stat">
               <span class="stat__label">Uptime · 24h</span>
@@ -406,12 +424,32 @@
             <div class="stat">
               <span class="stat__label">7 days</span>
               <strong class="stat__value">{percent7 ?? '—'}</strong>
-              <span class="stat__sub">{daily.week.checks > 0 ? `of ${fmtNum(daily.week.checks)} checks` : 'no checks yet'}</span>
+              <span class="stat__sub">
+                {#if dailyRes.error && !dailyRes.data}
+                  unavailable
+                {:else if !dailyRes.data}
+                  loading…
+                {:else if daily.week.checks > 0}
+                  of {fmtNum(daily.week.checks)} checks
+                {:else}
+                  no checks yet
+                {/if}
+              </span>
             </div>
             <div class="stat">
               <span class="stat__label">14 days</span>
               <strong class="stat__value">{percent14 ?? '—'}</strong>
-              <span class="stat__sub">{daily.all.checks > 0 ? `of ${fmtNum(daily.all.checks)} checks · everything kept` : 'no checks yet'}</span>
+              <span class="stat__sub">
+                {#if dailyRes.error && !dailyRes.data}
+                  unavailable
+                {:else if !dailyRes.data}
+                  loading…
+                {:else if daily.all.checks > 0}
+                  of {fmtNum(daily.all.checks)} checks · everything kept
+                {:else}
+                  no checks yet
+                {/if}
+              </span>
             </div>
             <div class="stat">
               <span class="stat__label">Last success</span>
@@ -435,6 +473,8 @@
             </div>
             {#if probesRes.error && !probesRes.data}
               <div class="inline-error">Couldn't load checks · <button type="button" class="link link--button" onclick={() => selectedId && loadProbes(selectedId)}>Retry</button></div>
+            {:else if probesRes.loading && !probesRes.data}
+              <div class="empty-note">Loading checks…</div>
             {:else if chronologicalProbes.length === 0}
               <div class="empty-note">No checks recorded yet. The first result will appear within a minute.</div>
             {:else}
@@ -464,6 +504,8 @@
             </div>
             {#if latencyRes.error && !latencyRes.data}
               <div class="inline-error">Couldn't load response time · <button type="button" class="link link--button" onclick={() => selectedId && loadLatency(selectedId)}>Retry</button></div>
+            {:else if latencyRes.loading && !latencyRes.data}
+              <div class="empty-note">Loading response time…</div>
             {:else if latencyPoints.length === 0}
               <div class="empty-note">No checks in the last 24 hours.</div>
             {:else}
@@ -484,6 +526,8 @@
             </div>
             {#if incidentsRes.error && !incidentsRes.data}
               <div class="inline-error">Couldn't load outages · <button type="button" class="link link--button" onclick={() => selectedId && loadIncidents(selectedId)}>Retry</button></div>
+            {:else if incidentsRes.loading && !incidentsRes.data}
+              <div class="empty-note">Loading outages…</div>
             {:else if sortedIncidents.length === 0}
               <div class="empty-note">No outages in the last 14 days.</div>
             {:else}

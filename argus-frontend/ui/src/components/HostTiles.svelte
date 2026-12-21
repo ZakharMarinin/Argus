@@ -91,7 +91,13 @@
   </div>
 
   {#if !host}
-    <div class="empty-note">No host sample yet. The collector hasn't reported CPU, memory or disk.</div>
+    {#if store.hostLoading}
+      <div class="empty-note">Loading host sample…</div>
+    {:else if store.hostError}
+      <div class="inline-error">Couldn't load the host sample · <button type="button" class="link link--button" onclick={() => store.loadHost()}>Retry</button></div>
+    {:else}
+      <div class="empty-note">No host sample yet. The collector hasn't reported CPU, memory or disk.</div>
+    {/if}
   {:else}
     <div class="host-tiles">
       {#each metrics as item (item.name)}

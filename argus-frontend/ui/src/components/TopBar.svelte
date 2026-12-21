@@ -9,12 +9,13 @@
   const current = $derived(route());
   let menuOpen = $state(false);
 
-  const items = [
+  const items: { key: string; label: string; href: string; mobileOnly?: boolean }[] = [
     { key: 'overview', label: 'Overview', href: '/' },
     { key: 'containers', label: 'Containers', href: '/containers' },
     { key: 'uptime', label: 'Uptime', href: '/uptime' },
     { key: 'alerts', label: 'Alerts', href: '/alerts' },
     { key: 'history', label: 'History', href: '/history' },
+    { key: 'settings', label: 'Settings', href: '/settings', mobileOnly: true },
   ];
 
   function isActive(key: string): boolean {
@@ -28,7 +29,19 @@
     void nav.path;
     menuOpen = false;
   });
+
+  function onWindowClick(e: MouseEvent): void {
+    if (!menuOpen) return;
+    const target = e.target instanceof Element ? e.target : null;
+    if (target?.closest('.topbar')) return;
+    menuOpen = false;
+  }
 </script>
+
+<svelte:window
+  onkeydown={(e) => { if (e.key === 'Escape' && menuOpen) menuOpen = false; }}
+  onclick={onWindowClick}
+/>
 
 <header class="topbar">
   <div class="shell topbar__inner">
@@ -38,13 +51,14 @@
         <span class="brand__name">Argus</span>
       </a>
       {#if store.host?.hostname}
-        <span class="host-chip mono">{store.host.hostname}</span>
+        <span class="host-chip mono" title={store.host.hostname}>{store.host.hostname}</span>
       {/if}
 
       <nav class="nav" class:is-open={menuOpen} aria-label="Main navigation">
         {#each items as item (item.key)}
           <a
             class="nav__item"
+            class:nav__item--mobile={item.mobileOnly}
             class:is-active={isActive(item.key)}
             href={item.href}
             data-link
@@ -61,7 +75,7 @@
 
     <div class="topbar__right">
       <ConnectionChip />
-      <button type="button" class="btn btn--primary topbar__new" onclick={onNewTarget}>
+      <button type="button" class="btn btn--primary topbar__new" aria-label="New target" onclick={onNewTarget}>
         <Icon name="plus" size={14} />
         <span class="topbar__new-label">New target</span>
       </button>

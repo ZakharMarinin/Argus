@@ -101,7 +101,11 @@ class ArgusStore {
   });
   host = $state<HostSnapshot | null>(null);
   hostError = $state<string | null>(null);
+  hostLoading = $state(false);
   settings = $state<Settings | null>(null);
+  settingsError = $state<string | null>(null);
+  settingsLoading = $state(false);
+  settingsLoaded = $state(false);
   hostResolved = $state<HostResolved[]>([]);
 
   connection = $state<ConnectionState>({
@@ -334,10 +338,15 @@ class ArgusStore {
   // ------------------------------------------------------------ data loads --
 
   async loadSettings(): Promise<void> {
+    this.settingsLoading = true;
+    this.settingsError = null;
     try {
       this.settings = await api.settings();
-    } catch {
-      // Older collector may answer only failure_threshold; missing fields hide their text.
+    } catch (error) {
+      this.settingsError = errorMessage(error);
+    } finally {
+      this.settingsLoading = false;
+      this.settingsLoaded = true;
     }
   }
 
@@ -361,6 +370,7 @@ class ArgusStore {
   }
 
   async loadHost(): Promise<void> {
+    this.hostLoading = true;
     try {
       const snapshot = await api.host();
       this.hostError = null;
@@ -368,6 +378,7 @@ class ArgusStore {
     } catch (error) {
       this.hostError = errorMessage(error);
     } finally {
+      this.hostLoading = false;
       this.#hostReady = true;
     }
     this.evaluateProblems();

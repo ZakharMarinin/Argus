@@ -145,8 +145,12 @@
           <p class="card__sub">read-only · change these in the collector's config.yaml and restart it</p>
         </div>
       </div>
-      {#if collectorRows.length === 0}
-        <div class="empty-note">Reading collector settings… If nothing appears, this collector doesn't expose them yet.</div>
+      {#if !store.settingsLoaded}
+        <div class="empty-note">Reading collector settings…</div>
+      {:else if store.settingsError && !s}
+        <div class="inline-error">Couldn't load collector settings · <button type="button" class="link link--button" onclick={() => store.loadSettings()}>Retry</button></div>
+      {:else if collectorRows.length === 0}
+        <div class="empty-note">This collector doesn't expose its settings yet.</div>
       {:else}
         <dl class="settings-kv">
           {#each collectorRows as row (row.label)}

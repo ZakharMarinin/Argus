@@ -492,17 +492,21 @@
               <span class="section-title">Last 24 hours</span>
               <span class="muted small">each bar is 30 min, coloured by its worst moment</span>
             </div>
-            <div class="timeline-legend">
-              <span><i class="legend-dot slot--ok"></i> {hours.quiet.toFixed(1)} h quiet</span>
-              <span><i class="legend-dot slot--failed"></i> {hours.warning.toFixed(1)} h warning</span>
-              <span><i class="legend-dot slot--outage"></i> {hours.down.toFixed(1)} h down</span>
-              {#if hours.noData > 0}
-                <span><i class="legend-dot slot--no_data"></i> {hours.noData.toFixed(1)} h no data</span>
-              {/if}
-            </div>
+            {#if timelineRes.data}
+              <div class="timeline-legend">
+                <span><i class="legend-dot slot--ok"></i> {hours.quiet.toFixed(1)} h quiet</span>
+                <span><i class="legend-dot slot--failed"></i> {hours.warning.toFixed(1)} h warning</span>
+                <span><i class="legend-dot slot--outage"></i> {hours.down.toFixed(1)} h down</span>
+                {#if hours.noData > 0}
+                  <span><i class="legend-dot slot--no_data"></i> {hours.noData.toFixed(1)} h no data</span>
+                {/if}
+              </div>
+            {/if}
           </div>
           {#if timelineRes.error && !timelineRes.data}
             <div class="inline-error">Couldn't load the last 24 hours · <button type="button" class="link link--button" onclick={loadTimeline}>Retry</button></div>
+          {:else if timelineRes.loading && !timelineRes.data}
+            <div class="empty-note">Loading the last 24 hours…</div>
           {:else if timelineSlots.length === 0}
             <div class="timeline-strip">
               {#each Array(48) as _, i (i)}<span class="slot slot--no_data"></span>{/each}
@@ -633,6 +637,8 @@
           </div>
           {#if latencyRes.error && !latencyRes.data}
             <div class="inline-error">Couldn't load response time · <button type="button" class="link link--button" onclick={loadLatency}>Retry</button></div>
+          {:else if latencyRes.loading && !latencyRes.data}
+            <div class="empty-note">Loading response time…</div>
           {:else if latencyPoints.length === 0}
             <div class="empty-note">No checks in the last 24 hours. The chart stays empty rather than drawing zeros.</div>
           {:else}
@@ -648,12 +654,14 @@
               <p class="card__sub">per hour · coloured by rule severity</p>
             </div>
             <div class="chart-stat">
-              <strong>{logMatches24h}</strong>
+              <strong>{logsRes.data ? logMatches24h : '—'}</strong>
               <span>in 24h</span>
             </div>
           </div>
           {#if logsRes.error && !logsRes.data}
             <div class="inline-error">Couldn't load log matches · <button type="button" class="link link--button" onclick={loadLogs}>Retry</button></div>
+          {:else if logsRes.loading && !logsRes.data}
+            <div class="empty-note">Loading log matches…</div>
           {:else}
             <div class="bar-chart" role="img" aria-label="Log matches per hour over the last 24 hours">
               {#each logBuckets as b, i (i)}
@@ -704,6 +712,8 @@
         </div>
         {#if alertsRes.error && !alertsRes.data}
           <div class="inline-error">Couldn't load alerts · <button type="button" class="link link--button" onclick={loadAlerts}>Retry</button></div>
+        {:else if alertsRes.loading && !alertsRes.data}
+          <div class="empty-note">Loading recent activity…</div>
         {:else if recentShown.length === 0}
           <div class="empty-note">No warnings in 24 h.</div>
         {:else}

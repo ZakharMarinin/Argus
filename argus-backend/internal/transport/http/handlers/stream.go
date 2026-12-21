@@ -66,9 +66,6 @@ func (h *Handler) Stream(w http.ResponseWriter, r *http.Request) {
 	}
 
 	hostInterval := time.Duration(h.settings.HostIntervalS) * time.Second
-	if hostInterval <= 0 {
-		hostInterval = 15 * time.Second
-	}
 
 	hostTicker := time.NewTicker(hostInterval)
 	defer hostTicker.Stop()

@@ -74,7 +74,7 @@ func (h *Handler) GetIncidents(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	until, err := parseUntil(q.Get("until"), now)
+	until, err := parseSince(q.Get("until"), now, 0)
 	if err != nil {
 		response.JSONError(w, r, http.StatusBadRequest, err.Error())
 
@@ -93,17 +93,11 @@ func (h *Handler) GetIncidents(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	targetID, hasTarget, err := parseTargetID(q.Get("target_id"))
+	targetFilter, err := parseTargetFilter(q.Get("target_id"))
 	if err != nil {
 		response.JSONError(w, r, http.StatusBadRequest, "invalid target_id")
 
 		return
-	}
-
-	var targetFilter *uuid.UUID
-	if hasTarget {
-		id := targetID
-		targetFilter = &id
 	}
 
 	kind := q.Get("kind")
@@ -167,17 +161,11 @@ func (h *Handler) GetTimeline(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	targetID, hasTarget, err := parseTargetID(q.Get("target_id"))
+	targetFilter, err := parseTargetFilter(q.Get("target_id"))
 	if err != nil {
 		response.JSONError(w, r, http.StatusBadRequest, "invalid target_id")
 
 		return
-	}
-
-	var targetFilter *uuid.UUID
-	if hasTarget {
-		id := targetID
-		targetFilter = &id
 	}
 
 	ctx, cancel := context.WithTimeout(r.Context(), insightQueryTimeout)
@@ -234,17 +222,11 @@ func (h *Handler) GetLatency(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	targetID, hasTarget, err := parseTargetID(q.Get("target_id"))
+	targetFilter, err := parseTargetFilter(q.Get("target_id"))
 	if err != nil {
 		response.JSONError(w, r, http.StatusBadRequest, "invalid target_id")
 
 		return
-	}
-
-	var targetFilter *uuid.UUID
-	if hasTarget {
-		id := targetID
-		targetFilter = &id
 	}
 
 	all := false
@@ -315,17 +297,11 @@ func (h *Handler) GetUptimeDaily(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	targetID, hasTarget, err := parseTargetID(q.Get("target_id"))
+	targetFilter, err := parseTargetFilter(q.Get("target_id"))
 	if err != nil {
 		response.JSONError(w, r, http.StatusBadRequest, "invalid target_id")
 
 		return
-	}
-
-	var targetFilter *uuid.UUID
-	if hasTarget {
-		id := targetID
-		targetFilter = &id
 	}
 
 	ctx, cancel := context.WithTimeout(r.Context(), insightQueryTimeout)
@@ -353,20 +329,7 @@ func parseSince(raw string, now time.Time, def time.Duration) (time.Time, error)
 
 	parsed, err := parseMoment(raw, now)
 	if err != nil {
-		return time.Time{}, errors.New("invalid since")
-	}
-
-	return parsed, nil
-}
-
-func parseUntil(raw string, now time.Time) (time.Time, error) {
-	if raw == "" {
-		return now, nil
-	}
-
-	parsed, err := parseMoment(raw, now)
-	if err != nil {
-		return time.Time{}, errors.New("invalid until")
+		return time.Time{}, errors.New("invalid time")
 	}
 
 	return parsed, nil
@@ -417,15 +380,15 @@ func parseInsightDuration(raw string) (time.Duration, error) {
 	return d, nil
 }
 
-func parseTargetID(raw string) (uuid.UUID, bool, error) {
+func parseTargetFilter(raw string) (*uuid.UUID, error) {
 	if raw == "" {
-		return uuid.Nil, false, nil
+		return nil, nil //nolint:nilnil // empty target_id means no filter
 	}
 
 	id, err := uuid.Parse(raw)
 	if err != nil {
-		return uuid.Nil, false, err
+		return nil, err
 	}
 
-	return id, true, nil
+	return &id, nil
 }

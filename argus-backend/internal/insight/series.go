@@ -347,7 +347,7 @@ func Latency(in Inputs, since time.Time, bucket time.Duration, all bool) Latency
 	active := activeProbeTargets(in)
 
 	if all {
-		acc := newBucketAccs(count)
+		acc := make(bucketAccs, count)
 		for _, target := range active {
 			acc.fill(WithoutPlanned(in.Probes[target.ID], stops[target.Name]), start, bucket, count, now)
 		}
@@ -358,7 +358,7 @@ func Latency(in Inputs, since time.Time, bucket time.Duration, all bool) Latency
 	}
 
 	for _, target := range active {
-		acc := newBucketAccs(count)
+		acc := make(bucketAccs, count)
 		acc.fill(WithoutPlanned(in.Probes[target.ID], stops[target.Name]), start, bucket, count, now)
 		out.Series[target.ID.String()] = acc.points(start, bucket)
 	}
@@ -390,10 +390,6 @@ type bucketAcc struct {
 }
 
 type bucketAccs []bucketAcc
-
-func newBucketAccs(count int) bucketAccs {
-	return make(bucketAccs, count)
-}
 
 func (b bucketAccs) fill(probes []*entity.Probe, start time.Time, bucket time.Duration, count int, now time.Time) {
 	for _, p := range probes {
@@ -466,7 +462,7 @@ func UptimeDaily(in Inputs, days int, loc *time.Location) DailyResponse {
 		dayEndLocal := dayLocal.AddDate(0, 0, 1)
 		day := Day{
 			Date:    dayLocal.Format("2006-01-02"),
-			Closed:  !sameDay(dayLocal, todayStart),
+			Closed:  offset != 0,
 			Targets: make(map[string]DayCell, len(targets)),
 		}
 
@@ -545,10 +541,6 @@ func uptimeDayCell(
 	}
 
 	return cell
-}
-
-func sameDay(a, b time.Time) bool {
-	return a.Year() == b.Year() && a.Month() == b.Month() && a.Day() == b.Day()
 }
 
 func slotIndex(at, start time.Time, slot time.Duration, count int) (int, bool) {

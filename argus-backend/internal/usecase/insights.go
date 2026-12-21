@@ -194,32 +194,20 @@ func (s *Insights) UptimeDaily(
 		targetKey = target.String()
 	}
 
-	type requestedDay struct {
-		date   string
-		start  time.Time
-		closed bool
-	}
-
-	requested := make([]requestedDay, 0, max(days, 0))
 	missingClosed := false
 	earliestMissing := todayStart
 
-	for offset := days - 1; offset >= 0; offset-- {
+	for offset := days - 1; offset >= 1; offset-- {
 		dayStart := todayStart.AddDate(0, 0, -offset)
 		date := dayStart.Format("2006-01-02")
-		closed := offset != 0
-		requested = append(requested, requestedDay{date: date, start: dayStart, closed: closed})
-
-		if !closed {
+		_, cached := s.days[dayCacheKey{date: date, tz: loc.String(), target: targetKey}]
+		if cached {
 			continue
 		}
 
-		_, cached := s.days[dayCacheKey{date: date, tz: loc.String(), target: targetKey}]
-		if !cached {
-			missingClosed = true
-			if dayStart.Before(earliestMissing) {
-				earliestMissing = dayStart
-			}
+		missingClosed = true
+		if dayStart.Before(earliestMissing) {
+			earliestMissing = dayStart
 		}
 	}
 
@@ -238,19 +226,13 @@ func (s *Insights) UptimeDaily(
 		return insight.DailyResponse{}, wrapErr(op, err)
 	}
 
-	var targetID *uuid.UUID
-	if target != nil {
-		id := *target
-		targetID = &id
-	}
-
 	in := insight.Inputs{
 		Now:       now,
 		Threshold: s.threshold,
 		Targets:   targets,
-		Probes:    groupProbes(probes),
-		Events:    groupEvents(events),
-		TargetID:  targetID,
+		Probes:    groupBy(probes, func(p *entity.Probe) uuid.UUID { return p.TargetID }),
+		Events:    groupBy(events, func(e *entity.ContainerEvent) uuid.UUID { return e.TargetID }),
+		TargetID:  target,
 	}
 	computed := insight.UptimeDaily(in, days, loc)
 	computedByDate := make(map[string]insight.Day, len(computed.Days))
@@ -259,21 +241,22 @@ func (s *Insights) UptimeDaily(
 		computedByDate[day.Date] = day
 	}
 
-	result := make([]insight.Day, 0, len(requested))
+	result := make([]insight.Day, 0, max(days, 0))
 
-	for _, req := range requested {
-		key := dayCacheKey{date: req.date, tz: loc.String(), target: targetKey}
+	for offset := days - 1; offset >= 0; offset-- {
+		date := todayStart.AddDate(0, 0, -offset).Format("2006-01-02")
+		key := dayCacheKey{date: date, tz: loc.String(), target: targetKey}
+		day, ok := computedByDate[date]
 
-		if req.closed {
-			if cached, ok := s.days[key]; ok {
+		if offset != 0 {
+			if cached, cachedOK := s.days[key]; cachedOK {
 				result = append(result, cached)
 
 				continue
 			}
 
-			day, ok := computedByDate[req.date]
 			if !ok {
-				day = insight.Day{Date: req.date, Closed: true, Targets: map[string]insight.DayCell{}}
+				day = insight.Day{Date: date, Closed: true, Targets: map[string]insight.DayCell{}}
 			}
 
 			s.days[key] = day
@@ -282,9 +265,8 @@ func (s *Insights) UptimeDaily(
 			continue
 		}
 
-		day, ok := computedByDate[req.date]
 		if !ok {
-			day = insight.Day{Date: req.date, Closed: false, Targets: map[string]insight.DayCell{}}
+			day = insight.Day{Date: date, Closed: false, Targets: map[string]insight.DayCell{}}
 		}
 
 		result = append(result, day)
@@ -334,22 +316,16 @@ func (s *Insights) load(ctx context.Context, p loadParams) (insight.Inputs, erro
 		lastErrors = s.errs.LastErrors()
 	}
 
-	var targetID *uuid.UUID
-	if p.targetID != nil {
-		id := *p.targetID
-		targetID = &id
-	}
-
 	return insight.Inputs{
 		Now:        p.now,
 		Threshold:  s.threshold,
 		Targets:    targets,
-		Probes:     groupProbes(probes),
-		Events:     groupEvents(events),
+		Probes:     groupBy(probes, func(p *entity.Probe) uuid.UUID { return p.TargetID }),
+		Events:     groupBy(events, func(e *entity.ContainerEvent) uuid.UUID { return e.TargetID }),
 		Alerts:     alerts,
-		LogMatches: groupLogMatches(logs),
+		LogMatches: groupBy(logs, func(m *entity.LogMatch) uuid.UUID { return m.TargetID }),
 		LastError:  lastErrors,
-		TargetID:   targetID,
+		TargetID:   p.targetID,
 	}, nil
 }
 
@@ -435,31 +411,12 @@ func hasTarget(targets []*entity.Target, id uuid.UUID) bool {
 	return false
 }
 
-func groupProbes(probes []*entity.Probe) map[uuid.UUID][]*entity.Probe {
-	out := make(map[uuid.UUID][]*entity.Probe)
+func groupBy[T any](items []T, key func(T) uuid.UUID) map[uuid.UUID][]T {
+	out := make(map[uuid.UUID][]T)
 
-	for _, probe := range probes {
-		out[probe.TargetID] = append(out[probe.TargetID], probe)
-	}
-
-	return out
-}
-
-func groupEvents(events []*entity.ContainerEvent) map[uuid.UUID][]*entity.ContainerEvent {
-	out := make(map[uuid.UUID][]*entity.ContainerEvent)
-
-	for _, event := range events {
-		out[event.TargetID] = append(out[event.TargetID], event)
-	}
-
-	return out
-}
-
-func groupLogMatches(matches []*entity.LogMatch) map[uuid.UUID][]*entity.LogMatch {
-	out := make(map[uuid.UUID][]*entity.LogMatch)
-
-	for _, match := range matches {
-		out[match.TargetID] = append(out[match.TargetID], match)
+	for _, item := range items {
+		id := key(item)
+		out[id] = append(out[id], item)
 	}
 
 	return out

@@ -6,7 +6,6 @@ import (
 	"argus-collector/response"
 	"context"
 	"net/http"
-	"sort"
 	"strconv"
 	"time"
 
@@ -71,31 +70,10 @@ func (h *Handler) GetListEvents(w http.ResponseWriter, r *http.Request) {
 
 // labelEvents adds counts_as to every event without reordering the response.
 func labelEvents(events []*entity.ContainerEvent) {
-	sorted := append([]*entity.ContainerEvent(nil), events...)
-	sort.SliceStable(sorted, func(i, j int) bool {
-		if sorted[i].CreatedAt.Equal(sorted[j].CreatedAt) {
-			return sorted[i].ID < sorted[j].ID
-		}
+	planned := insight.PlannedDieEvents(events)
 
-		return sorted[i].CreatedAt.Before(sorted[j].CreatedAt)
-	})
-
-	kills := make(map[string]time.Time)
-
-	for _, event := range sorted {
-		planned := false
-
-		switch event.Event {
-		case entity.ContainerKill:
-			kills[event.TargetID.String()] = event.CreatedAt
-		case entity.ContainerDie:
-			killedAt, ok := kills[event.TargetID.String()]
-			delete(kills, event.TargetID.String())
-			planned = ok && event.CreatedAt.Sub(killedAt) <= insight.PlannedStopGrace
-		case entity.ContainerOOM, entity.ContainerStart, entity.ContainerRestart, entity.ContainerDestroy:
-		}
-
-		event.CountsAs = insight.CountsAs(event, planned)
+	for _, event := range events {
+		event.CountsAs = insight.CountsAs(event, planned[event])
 	}
 }
 

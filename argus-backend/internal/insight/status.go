@@ -225,7 +225,7 @@ func latestEventTime(events []*entity.ContainerEvent, types []entity.EventType, 
 	var latest *time.Time
 
 	for _, e := range events {
-		if e.CreatedAt.After(now) || !containsEvent(types, e.Event) {
+		if e.CreatedAt.After(now) || !slices.Contains(types, e.Event) {
 			continue
 		}
 
@@ -238,15 +238,11 @@ func latestEventTime(events []*entity.ContainerEvent, types []entity.EventType, 
 	return latest
 }
 
-func containsEvent(types []entity.EventType, event entity.EventType) bool {
-	return slices.Contains(types, event)
-}
-
 func countEvents(events []*entity.ContainerEvent, types []entity.EventType, since, until time.Time) int {
 	n := 0
 
 	for _, e := range events {
-		if e.CreatedAt.Before(since) || e.CreatedAt.After(until) || !containsEvent(types, e.Event) {
+		if e.CreatedAt.Before(since) || e.CreatedAt.After(until) || !slices.Contains(types, e.Event) {
 			continue
 		}
 
@@ -257,7 +253,7 @@ func countEvents(events []*entity.ContainerEvent, types []entity.EventType, sinc
 }
 
 func countCrashes(events []*entity.ContainerEvent, since, until time.Time) int {
-	planned := plannedDieEvents(events)
+	planned := PlannedDieEvents(events)
 	n := 0
 
 	for _, e := range events {
@@ -359,7 +355,8 @@ func containerStopsByName(in Inputs) map[string][]StopWindow {
 	return stops
 }
 
-func plannedDieEvents(events []*entity.ContainerEvent) map[*entity.ContainerEvent]bool {
+// PlannedDieEvents marks die events paired with a kill within PlannedStopGrace.
+func PlannedDieEvents(events []*entity.ContainerEvent) map[*entity.ContainerEvent]bool {
 	sorted := sortedByTime(events, func(e *entity.ContainerEvent) time.Time { return e.CreatedAt })
 	out := make(map[*entity.ContainerEvent]bool)
 	kills := make(map[uuid.UUID]time.Time)
@@ -390,20 +387,16 @@ func thresholdOr(threshold int) int {
 	return threshold
 }
 
+// p95MS matches percentile_disc(0.95): sort and take ceil(0.95*n)-th.
 func p95MS(values []float64) (float64, bool) {
 	if len(values) == 0 {
 		return 0, false
 	}
 
-	return percentileDisc95(values), true
-}
-
-// percentileDisc95 matches percentile_disc(0.95): sort and take ceil(0.95*n)-th.
-func percentileDisc95(values []float64) float64 {
 	sorted := append([]float64(nil), values...)
 	sort.Float64s(sorted)
 
 	idx := min(max(int(math.Ceil(0.95*float64(len(sorted))))-1, 0), len(sorted)-1)
 
-	return sorted[idx]
+	return sorted[idx], true
 }

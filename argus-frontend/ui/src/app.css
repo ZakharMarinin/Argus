@@ -665,7 +665,9 @@ code, pre, .mono { font-family: var(--font-mono); }
 .ctn-name__title { font-weight: 600; font-size: 13px; color: var(--text); }
 .ctn-name__image { font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ctn-name__reason { font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ctn-state { display: flex; align-items: center; }
 .ctn-cell { display: flex; flex-direction: column; gap: 1px; min-width: 0; font-size: 12px; }
+.ctn-cell__label { display: none; }
 .ctn-cell--upfor { font-size: 12.5px; color: var(--text); }
 .ctn-cell .mono { font-size: 11.5px; }
 .cell-sub { font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1124,11 +1126,29 @@ code, pre, .mono { font-family: var(--font-mono); }
   .toolbar__filters { margin-left: 0; justify-content: space-between; }
   .ctn-table { gap: 10px; }
   .ctn-tr--head { display: none; }
-  .ctn-tr--link { display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
-  .ctn-tr--link > div { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-  .ctn-tr--link .ctn-name { flex-direction: row; }
+  .ctn-tr--link {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 12px 16px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--line);
+  }
+  .ctn-tr--link .ctn-name { grid-column: 1; grid-row: 1; flex-direction: row; }
+  .ctn-tr--link .ctn-state { grid-column: 2; grid-row: 1; justify-self: end; align-self: start; }
   .ctn-tr--link .ctn-chevron { display: none; }
-  .ctn-tr--link .ctn-cell { flex-direction: row; gap: 6px; }
+  .ctn-tr--link .ctn-cell { flex-direction: column; gap: 2px; }
+  .ctn-tr--link .ctn-cell__label {
+    display: block;
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .ctn-tr--link .ctn-cell--last { grid-column: 1 / -1; }
+  .ctn-tr--link .ctn-cell--last .ctn-last-event { display: inline; }
+  .ctn-tr--link .cell-sub { white-space: normal; }
   .table-foot { padding: 12px 16px; }
   .what-figures { flex-wrap: wrap; gap: 12px; }
   .what-figures .figure { flex: 1 1 40%; border-left: none; padding: 0; }

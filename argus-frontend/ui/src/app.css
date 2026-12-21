@@ -1129,7 +1129,7 @@ code, pre, .mono { font-family: var(--font-mono); }
   .ctn-tr--link {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
+    align-items: stretch;
     gap: 10px;
     padding: 14px 16px;
     border-bottom: 1px solid var(--line);
